@@ -1,0 +1,5 @@
+# The image contains the bot, its blueprint and this Dockerfile; nothing else is sent to the daemon.
+*
+!Dockerfile
+!discord/server.json
+!scripts/discord-honeypot.mjs
