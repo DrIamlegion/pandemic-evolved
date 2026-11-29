@@ -3,8 +3,8 @@ name: Discord issues
 # Discord no longer formats GitHub payloads for plain webhooks (a native GitHub webhook on the
 # channel webhook answers 400 "Cannot send an empty message"), so the issue is rendered here and
 # posted to the same webhook. The message carries a plain-text line *and* an embed: if embeds are
-# suppressed (the channel, a client setting, or the message flag), the title, action and link are
-# still readable. The URL lives in the repo secret DISCORD_GITHUB_WEBHOOK_URL, never in this file.
+# suppressed (the channel, a client setting, or the message flag), the title, action, labels and
+# link are still readable. The URL lives in the repo secret DISCORD_GITHUB_WEBHOOK_URL, never here.
 
 on:
   issues:
@@ -26,6 +26,7 @@ jobs:
           AUTHOR: ${{ github.event.issue.user.login }}
           URL: ${{ github.event.issue.html_url }}
           BODY: ${{ github.event.issue.body }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ', ') }}
         run: |
           set -euo pipefail
           if [ -z "${WEBHOOK_URL:-}" ]; then
@@ -35,17 +36,19 @@ jobs:
           node --input-type=module <<'JS'
           const color = process.env.ACTION === "closed" ? 3066993 : process.env.ACTION === "reopened" ? 15105570 : 14713412;
           const title = (process.env.TITLE ?? "").slice(0, 180);
+          const labels = (process.env.LABELS ?? "").trim().slice(0, 1024);
+          const labelLine = labels ? ` · labels: ${labels}` : "";
+          const embed = {
+            title: `#${process.env.NUMBER} ${title}`,
+            url: process.env.URL,
+            color,
+            description: (process.env.BODY ?? "").replace(/\s+/g, " ").slice(0, 300),
+            footer: { text: `issue ${process.env.ACTION} door ${process.env.AUTHOR}` },
+          };
+          if (labels) embed.fields = [{ name: "Labels", value: labels, inline: false }];
           const payload = {
-            content: `**#${process.env.NUMBER} ${title}** · issue ${process.env.ACTION} door ${process.env.AUTHOR}\n${process.env.URL}`,
-            embeds: [
-              {
-                title: `#${process.env.NUMBER} ${title}`,
-                url: process.env.URL,
-                color,
-                description: (process.env.BODY ?? "").replace(/\s+/g, " ").slice(0, 300),
-                footer: { text: `issue ${process.env.ACTION} door ${process.env.AUTHOR}` },
-              },
-            ],
+            content: `**#${process.env.NUMBER} ${title}** · issue ${process.env.ACTION} door ${process.env.AUTHOR}${labelLine}\n${process.env.URL}`,
+            embeds: [embed],
             allowed_mentions: { parse: [] },
           };
           const response = await fetch(`${process.env.WEBHOOK_URL}?wait=true`, {
@@ -54,6 +57,6 @@ jobs:
             body: JSON.stringify(payload),
           });
           const text = await response.text();
-          console.log(`discord ${response.status} ${text.slice(0, 400)}`);
+          console.log(`discord ${response.status} ${text.slice(0, 500)}`);
           if (!response.ok) process.exit(1);
           JS
