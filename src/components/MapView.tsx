@@ -845,6 +845,12 @@ export function MapView({
   const [tabVisible, setTabVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState !== "hidden",
   );
+  // What the plate *says* follows the tab's visibility as it is now, not as it was at mount: a tab
+  // the player is looking at must never be told to focus itself. `tabVisible` above stays a one-way
+  // latch on purpose — building is a one-time decision, this note is not.
+  const [tabHidden, setTabHidden] = useState(
+    () => typeof document !== "undefined" && document.visibilityState === "hidden",
+  );
   const [mapStalled, setMapStalled] = useState(false);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const [, setViewTick] = useState(0);
@@ -874,13 +880,14 @@ export function MapView({
   // a frame that never comes: no style, no `mapReady`, and no error of its own to report. Carry the
   // tab's visibility into the build instead of constructing into that silence.
   useEffect(() => {
-    if (tabVisible) return;
     const onVisibility = () => {
-      if (document.visibilityState !== "hidden") setTabVisible(true);
+      const hidden = document.visibilityState === "hidden";
+      setTabHidden(hidden);
+      if (!hidden) setTabVisible(true);
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [tabVisible]);
+  }, []);
 
   // MapLibre is loaded only in the browser: the SSR UI harness renders this component,
   // and importing WebGL at module scope would take the harness down with it.
@@ -1395,7 +1402,9 @@ export function MapView({
       )}
       {!mapReady && !mapError && mapStalled && (
         <div className="map-stalled" role="status">
-          MAP RENDER PAUSED // FOCUS TAB TO ACTIVATE LIVE GLOBE — USE COUNTRY SELECTOR BELOW TO START
+          {tabHidden
+            ? "MAP RENDER PAUSED // FOCUS TAB TO ACTIVATE LIVE GLOBE — USE COUNTRY SELECTOR BELOW TO START"
+            : "MAP STILL STARTING // THE GLOBE IS TAKING LONGER THAN USUAL — USE COUNTRY SELECTOR BELOW TO START"}
         </div>
       )}
       {mapError && <div className="map-error">WEBGL MAP UNAVAILABLE</div>}
