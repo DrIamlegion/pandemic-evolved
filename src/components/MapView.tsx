@@ -20,6 +20,8 @@ const WORLD_BOUNDS: [[number, number], [number, number]] = [
 ];
 const WORLD_CENTER: [number, number] = [0.25, 13.75];
 const WORLD_ZOOM = 0.7;
+/** How long the plate waits for a frame before it says the render is paused rather than loading. */
+const MAP_STALL_MS = 2000;
 
 interface BorderProps {
   name: string;
@@ -837,6 +839,13 @@ export function MapView({
   const [roving, setRoving] = useState<string>(Object.keys(REGION_BY_ID)[0]);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  // A hidden document is never painted, so it never receives an animation frame. The plate is
+  // built only once the tab is looked at (`MAP_STALL_MS` covers the tab that is visible and still
+  // not painting), and `mapStalled` is what the plate says while it waits.
+  const [tabVisible, setTabVisible] = useState(
+    () => typeof document === "undefined" || document.visibilityState !== "hidden",
+  );
+  const [mapStalled, setMapStalled] = useState(false);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const [, setViewTick] = useState(0);
   const reducedMotion = useReducedMotion();
@@ -860,11 +869,24 @@ export function MapView({
     onSelectRef.current(id);
   };
 
+  // Nothing in a hidden tab is painted, so nothing there gets an animation frame — and MapLibre
+  // defers `style.load` to one (`browser.frameAsync`), which parks a map built in the background on
+  // a frame that never comes: no style, no `mapReady`, and no error of its own to report. Carry the
+  // tab's visibility into the build instead of constructing into that silence.
+  useEffect(() => {
+    if (tabVisible) return;
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") setTabVisible(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [tabVisible]);
+
   // MapLibre is loaded only in the browser: the SSR UI harness renders this component,
   // and importing WebGL at module scope would take the harness down with it.
   useEffect(() => {
     const host = mapHostRef.current;
-    if (!host) return;
+    if (!host || !tabVisible) return;
     let disposed = false;
     let map: MapLibreMap | null = null;
 
@@ -950,7 +972,20 @@ export function MapView({
       mapRef.current = null;
       setMapReady(false);
     };
-  }, []);
+  }, [tabVisible]);
+
+  // A visible tab can still fail to paint: a webview with paused compositing or a stalled WebGL
+  // context leaves `style.load` waiting with no error of its own, and an empty plate that never
+  // explains itself is what reads as "the game will not start". Say it once, calmly, and take the
+  // note back the moment the map does arrive.
+  useEffect(() => {
+    if (mapReady || mapError) {
+      setMapStalled(false);
+      return;
+    }
+    const timer = setTimeout(() => setMapStalled(true), MAP_STALL_MS);
+    return () => clearTimeout(timer);
+  }, [mapReady, mapError]);
 
   useEffect(() => {
     if (!mapReady) return;
@@ -1355,7 +1390,14 @@ export function MapView({
       <div className="map-atmosphere" aria-hidden="true" />
       <canvas ref={flowRef} className="map-flow" aria-hidden="true" />
       <div className="map-vignette" aria-hidden="true" />
-      {!mapReady && !mapError && <div className="map-loading">LOADING WAR ROOM · SATELLITE LINK</div>}
+      {!mapReady && !mapError && !mapStalled && (
+        <div className="map-loading">LOADING WAR ROOM · SATELLITE LINK</div>
+      )}
+      {!mapReady && !mapError && mapStalled && (
+        <div className="map-stalled" role="status">
+          MAP RENDER PAUSED // FOCUS TAB TO ACTIVATE LIVE GLOBE — USE COUNTRY SELECTOR BELOW TO START
+        </div>
+      )}
       {mapError && <div className="map-error">WEBGL MAP UNAVAILABLE</div>}
 
       <div className="map-overlays">

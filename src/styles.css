@@ -9224,6 +9224,27 @@ button {
   color: #e08244;
 }
 
+/* The plate explains itself when it cannot paint: a background tab or a webview with paused frames
+   leaves MapLibre waiting for an animation frame, and an empty map with no note is what reads as
+   "the game will not start". A quiet card, gone again as soon as `style.load` lands. */
+.map-stalled {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  width: min(430px, calc(100% - 40px));
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(23, 28, 34, 0.94);
+  color: var(--muted);
+  font: 500 11px/1.75 var(--mono);
+  letter-spacing: 0.09em;
+  text-align: center;
+  pointer-events: none;
+}
+
 .map-overlays {
   position: absolute;
   inset: 0;
