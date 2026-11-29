@@ -28,8 +28,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const API = "https://discord.com/api/v10";
 const DRY_RUN = process.argv.includes("--dry-run");
 const SIMULATE = process.argv.includes("--simulate");
+const ONCE = process.argv.includes("--once");
 const BP = JSON.parse(readFileSync(join(ROOT, "discord", "server.json"), "utf8"));
-const STATE_FILE = join(ROOT, ".honeypot-state.json");
+// Tracked, not ignored: the GitHub Action commits the counter so it survives between runs.
+const STATE_FILE = join(ROOT, "discord", "honeypot-state.json");
 const HONEYPOT = BP.honeypot ?? { channel: "🚨-honeypot" };
 const GUILD_MESSAGES = 1 << 9;
 const GUILDS = 1 << 0;
@@ -147,8 +149,43 @@ async function softBan(member) {
     return;
   }
   // One hour of messages goes with the ban; the unban that follows is what makes it soft.
-  await rest("PUT", `/guilds/${guildId}/bans/${member.id}`, { delete_message_seconds: 3600 });
-  await rest("DELETE", `/guilds/${guildId}/bans/${member.id}`);
+  await rest("PUT", `/guilds/${guildId}/bans/${member.id}`, { delete_message_seconds: 3600 }).catch((error) => {
+    log(`ban failed for ${member.id}: ${error.message}`);
+  });
+  await rest("DELETE", `/guilds/${guildId}/bans/${member.id}`).catch(() => {});
+}
+
+/**
+ * One pass over the channel, for the scheduled GitHub Action: no gateway, no long-lived process.
+ * Everything a message needs is its author, so the missing Message Content intent costs nothing.
+ */
+async function sweep() {
+  const messages = await rest("GET", `/channels/${channel.id}/messages?limit=100`);
+  const offenders = new Map();
+  for (const message of messages ?? []) {
+    const author = message.author;
+    if (!author || author.bot || message.webhook_id) continue;
+    if (!offenders.has(author.id)) offenders.set(author.id, { author, ids: [] });
+    offenders.get(author.id).ids.push(message.id);
+  }
+  if (offenders.size === 0) return 0;
+  let banned = 0;
+  for (const { author, ids } of offenders.values()) {
+    const member = await rest("GET", `/guilds/${guildId}/members/${author.id}`).catch(() => null);
+    if (member?.roles?.some((id) => staffRoles.has(id))) {
+      log(`${author.username} has a staff role, left alone`);
+      continue;
+    }
+    // The ban's own delete window covers the last hour guild-wide; these are what is left in the trap.
+    for (const id of ids) await rest("DELETE", `/channels/${channel.id}/messages/${id}`).catch(() => {});
+    await softBan(author);
+    state.softBans += 1;
+    writeState(state);
+    banned += 1;
+    log(`swept ${author.username ?? author.id} (${ids.length} message(s)) — soft ban #${state.softBans}`);
+  }
+  if (banned) await editWarning();
+  return banned;
 }
 
 async function onMessage(data) {
@@ -267,6 +304,11 @@ staffRoles = new Set(roles.filter((role) => staffNames.has(role.name)).map((role
 
 log(`honeypot is #${channel.name} in ${guild.name}${DRY_RUN ? " (dry run: nobody is banned)" : ""}`);
 await ensureWarning();
+if (ONCE) {
+  const swept = await sweep();
+  log(swept ? `sweep finished: ${swept} soft ban(s)` : "sweep finished: the trap is empty");
+  process.exit(0);
+}
 await connect();
 
 process.on("SIGINT", () => {
