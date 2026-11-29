@@ -1,5 +1,7 @@
 # Pandemic: Evolved — v1.0
 
+**[▶ Play in the browser](https://driamlegion.github.io/pandemic-evolved/)** — no install, no account; the run lives in the tab.
+
 A Plague Inc–style outbreak simulation that runs entirely in the browser tab: React 19, TypeScript,
 Vite, no backend. One seed and a day counter decide the whole run, which is why every shared link
 replays exactly, and why the balance sweeps can measure the same game a player is playing.
