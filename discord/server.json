@@ -2,6 +2,10 @@
   "guild": "Pandemic: Evolved",
   "icon": "icon.png",
   "guildSettings": { "defaultMessageNotifications": "onlyMentions" },
+  "memberVerification": {
+    "enabled": true,
+    "description": "One outbreak, two chairs. Before you can read a channel: be decent, English in public channels, keep reports in the right channel, and back a claim with a seed and a day."
+  },
   "emojis": [
     { "name": "pathogen", "file": "emoji/pathogen.png" },
     { "name": "cure", "file": "emoji/cure.png" },
