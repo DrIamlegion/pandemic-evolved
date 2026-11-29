@@ -1,0 +1,20 @@
+# Render: the same image as a background worker.
+#   Render Dashboard → New → Blueprint → this repository
+# Render has no free worker tier (free instances are web services that sleep), so this is the paid
+# path; Fly's Free plan runs the same Dockerfile for nothing. Secrets are set in the dashboard.
+services:
+  - type: worker
+    name: pandemic-evolved-honeypot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    region: frankfurt
+    autoDeploy: true
+    envVars:
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: HONEYPOT_CHANNEL_ID
+        value: "1576679502078287923"
+      - key: HONEYPOT_GUILD_ID
+        value: "1576645162602340522"
