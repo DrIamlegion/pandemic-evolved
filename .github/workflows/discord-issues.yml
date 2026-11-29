@@ -31,18 +31,25 @@ jobs:
             echo "DISCORD_GITHUB_WEBHOOK_URL is not set on this repository" >&2
             exit 1
           fi
-          color=14713412
-          case "$ACTION" in
-            closed) color=3066993 ;;
-            reopened) color=15105570 ;;
-          esac
-          body=$(printf '%s' "${BODY:-}" | tr '\n' ' ' | cut -c1-300)
-          jq -n \
-            --arg title "#${NUMBER} ${TITLE}" \
-            --arg url "$URL" \
-            --arg author "$AUTHOR" \
-            --arg action "$ACTION" \
-            --arg body "$body" \
-            --argjson color "$color" \
-            '{embeds:[{title:$title,url:$url,color:$color,description:$body,footer:{text:("issue " + $action + " door " + $author)}}]}' \
-            | curl -fsS -X POST -H "Content-Type: application/json" --data @- "$WEBHOOK_URL"
+          node --input-type=module <<'JS'
+          const color = process.env.ACTION === "closed" ? 3066993 : process.env.ACTION === "reopened" ? 15105570 : 14713412;
+          const payload = {
+            embeds: [
+              {
+                title: `#${process.env.NUMBER} ${process.env.TITLE}`,
+                url: process.env.URL,
+                color,
+                description: (process.env.BODY ?? "").replace(/\s+/g, " ").slice(0, 300),
+                footer: { text: `issue ${process.env.ACTION} door ${process.env.AUTHOR}` },
+              },
+            ],
+          };
+          const response = await fetch(`${process.env.WEBHOOK_URL}?wait=true`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const text = await response.text();
+          console.log(`discord ${response.status} ${text.slice(0, 300)}`);
+          if (!response.ok) process.exit(1);
+          JS
