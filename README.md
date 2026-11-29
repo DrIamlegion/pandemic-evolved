@@ -2,6 +2,11 @@
 
 **[▶ Play in the browser](https://driamlegion.github.io/pandemic-evolved/)** — no install, no account; the run lives in the tab.
 
+<p align="center">
+  <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/start.webp" alt="Start screen: the pathogen chair, a pathogen and an origin country" width="49%"></a>
+  <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/map.webp" alt="The world map mid-outbreak, with the laboratory in the sidebar" width="49%"></a>
+</p>
+
 A Plague Inc–style outbreak simulation that runs entirely in the browser tab: React 19, TypeScript,
 Vite, no backend. One seed and a day counter decide the whole run, which is why every shared link
 replays exactly, and why the balance sweeps can measure the same game a player is playing.
