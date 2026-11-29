@@ -236,6 +236,14 @@
   },
   "autoMod": [
     {
+      "name": "Honeypot timeout",
+      "regex": ["."],
+      "timeoutSeconds": 600,
+      "action": { "alert": "🧾-mod-log" },
+      "exemptRoles": ["Admin", "Moderator"],
+      "exemptChannelsExcept": "🚨-honeypot"
+    },
+    {
       "name": "No invite links",
       "regex": ["(discord\\.gg|discord(app)?\\.com/invite)/[A-Za-z0-9-]+"],
       "action": { "alert": "🧾-mod-log" },
