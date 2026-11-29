@@ -6,6 +6,11 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # The honeypot commits its counter into discord/ after a soft ban, and the scheduled sweep edits
+    # nothing else: neither changes a byte of the site, so neither should rebuild it.
+    paths-ignore:
+      - "discord/**"
+      - ".github/workflows/discord-honeypot.yml"
   workflow_dispatch:
 
 permissions:
