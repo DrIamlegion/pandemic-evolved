@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { DIFFICULTIES } from "../src/game/evolution.ts";
+import { REGIONS } from "../src/game/regions.ts";
 import { UNIQUE_ACTIONS } from "../src/game/unique.ts";
 
 /**
@@ -182,6 +183,36 @@ test("the setup screen offers both chairs before a run starts", () => {
   assert.ok(html.includes("The world"), "so can the world");
   // The setup opens on the pathogen, and says so in its own words rather than describing the cure.
   assert.match(html, /Evolve the outbreak and outrun the cure programme\./);
+});
+
+test("a run starts from the country list while the map is still coming up", () => {
+  // Rendered without a browser, the setup is in the state a tab is in while MapLibre starts — or
+  // stays in when it never starts: no ready event, so the map cannot hand the player an origin and
+  // the begin button cannot open. The list is what has to carry the run there, in both cases.
+  const html = ui.renderStart();
+  assert.match(html, /class="map-loading"/, "the map has not come up in this render");
+
+  const values = [...html.matchAll(/<option value="([a-z-]*)"/g)].map((match) => match[1]);
+  assert.equal(values[0], "", "the list opens on its placeholder");
+  assert.deepEqual(
+    values.slice(1).sort(),
+    REGIONS.map((region) => region.id).sort(),
+    "every region the simulation knows is in the list",
+  );
+  assert.match(html, /<option value="japan"[^>]*>Japan<\/option>/, "the option reads as the country");
+
+  const beginTag = html.match(/<button[^>]*begin-btn[^>]*>/)?.[0] ?? "";
+  assert.ok(beginTag, "the begin button is on the setup");
+  assert.match(beginTag, /disabled/, "without a pick it stays shut: the map cannot make one here");
+
+  // The option a player would pick is a door, not a label: the same `beginConfig` the button calls
+  // seeds day one in that country.
+  const state = ui.startFromOrigin("japan", 7);
+  assert.equal(state.origin, "japan");
+  assert.equal(state.phase, "playing");
+  assert.equal(state.day, 0);
+  assert.equal(state.regions.japan.infected, 25, "the outbreak starts where the list said");
+  assert.equal(state.regions.usa.infected, 0, "and not in the region a missing origin used to fall back to");
 });
 
 test("the tactical palette is frozen: matte tokens in, neon out", () => {

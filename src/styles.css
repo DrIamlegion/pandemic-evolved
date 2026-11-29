@@ -1009,6 +1009,22 @@ button {
   border-color: rgba(224, 130, 68, 0.6);
 }
 
+/* A native picker, so an origin can be chosen without the map: it is the same question the map
+   answers, and it survives a tab where MapLibre never renders. */
+.origin-select {
+  appearance: none;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+.origin-select option,
+.origin-select optgroup {
+  background: var(--panel-2);
+  color: var(--ink);
+  text-transform: none;
+}
+
 .field-note {
   margin: 0;
   font-size: 10px;

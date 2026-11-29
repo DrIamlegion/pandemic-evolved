@@ -10,7 +10,7 @@ import {
   defaultManifesto,
   manifestoFx,
 } from "../game/manifesto";
-import { REGION_BY_ID } from "../game/regions";
+import { REGIONS, REGION_BY_ID } from "../game/regions";
 import { dailyLabel, dailySeed } from "../game/daily";
 import {
   difficultyUnlocked,
@@ -34,6 +34,39 @@ import type {
 
 const PATHOGEN_ORDER: PathogenId[] = ["bacteria", "virus", "fungus"];
 const DIFFICULTY_ORDER: DifficultyId[] = ["casual", "normal", "brutal"];
+// The list beside the map answers the same question the map does. It is the only picker that
+// survives a tab where MapLibre never starts (no WebGL, a blocked worker, a cold tile server),
+// so a run can always be begun instead of the start button staying disabled forever.
+const CONTINENT_ORDER = [...new Set(REGIONS.map((region) => region.continent))];
+
+/**
+ * The setup the begin button hands the app. It lives outside the button so the suite can start a
+ * run from the same values the button would, instead of a second copy of this shape that drifts
+ * from it — the origin list has to be a real way into a run, not only a way into a form.
+ */
+export function beginConfig(setup: {
+  name: string;
+  pathogen: PathogenId;
+  difficulty: DifficultyId;
+  origin: string;
+  genes: GeneId[];
+  scenario: ScenarioId;
+  seed: number | undefined;
+  mode: GameMode;
+  manifesto: Manifesto;
+}): StartConfig {
+  return {
+    diseaseName: setup.name,
+    pathogen: setup.pathogen,
+    difficulty: setup.difficulty,
+    origin: setup.origin,
+    genes: setup.genes,
+    scenario: setup.scenario,
+    seed: setup.seed,
+    mode: setup.mode,
+    manifesto: setup.scenario === "fakenews" ? setup.manifesto : undefined,
+  };
+}
 
 export function StartScreen({
   onStart,
@@ -444,23 +477,42 @@ export function StartScreen({
           </div>
 
           <div className="setup-actions">
+            {/* The list sits in the sticky footer with the begin button: it is the origin picker
+                that still works when the map cannot start, so it must never be scrolled away. */}
+            <div className="field origin-field">
+              <span className="field-label">Origin country</span>
+              <select
+                className="field-input origin-select"
+                aria-label="Origin country"
+                value={origin ?? ""}
+                onChange={(event) => setOrigin(event.target.value || null)}
+              >
+                <option value="">Choose a country…</option>
+                {CONTINENT_ORDER.map((continent) => (
+                  <optgroup key={continent} label={continent}>
+                    {REGIONS.filter((region) => region.continent === continent).map((region) => (
+                      <option key={region.id} value={region.id}>
+                        {region.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <p className="field-note">
+                {origin
+                  ? `${REGION_BY_ID[origin].name} is patient zero. Day 1 begins here.`
+                  : "Pick the country the outbreak starts in — on the map, or from this list."}
+              </p>
+            </div>
             <button
               type="button"
               className={`begin-btn${mode === "cure" ? " is-cure" : ""}`}
               disabled={!origin || badSeed}
               onClick={() =>
                 origin &&
-                onStart({
-                  diseaseName: name,
-                  pathogen,
-                  difficulty,
-                  origin,
-                  genes,
-                  scenario,
-                  seed,
-                  mode,
-                  manifesto: scenario === "fakenews" ? manifesto : undefined,
-                })
+                onStart(
+                  beginConfig({ name, pathogen, difficulty, origin, genes, scenario, seed, mode, manifesto }),
+                )
               }
             >
               {origin
@@ -483,7 +535,7 @@ export function StartScreen({
                 Origin: <b>{REGION_BY_ID[origin].name}</b> — click another country to change it
               </>
             ) : (
-              "Click a country on the map to choose where the outbreak begins"
+              "Click a country on the map, or choose one from the origin list"
             )}
           </div>
         </div>

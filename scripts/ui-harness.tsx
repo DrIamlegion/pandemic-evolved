@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SidePanel } from "../src/components/SidePanel";
 import type { RailSection } from "../src/components/SidePanel";
-import { StartScreen } from "../src/components/StartScreen";
+import { StartScreen, beginConfig } from "../src/components/StartScreen";
+import { defaultManifesto } from "../src/game/manifesto";
 import { TheatreChrome } from "../src/components/TheatreChrome";
 import { startGame, stepDay, totals } from "../src/game/sim";
 import type { GameState } from "../src/game/types";
@@ -170,4 +171,24 @@ export const renderPathogenTheatre = () => chrome(run("pathogen"), "usa");
 
 export function renderStart(): string {
   return renderToStaticMarkup(createElement(StartScreen, { onStart: noop }));
+}
+
+/**
+ * A run begun from an origin the setup flow picked, through the same `beginConfig` the begin button
+ * calls: the test that uses this starts from the option list, so the list has to be a door into the
+ * game, not a decoration next to a map that may never arrive.
+ */
+export function startFromOrigin(origin: string, seed: number): GameState {
+  const cfg = beginConfig({
+    name: "HARNESS",
+    pathogen: "bacteria",
+    difficulty: "normal",
+    origin,
+    genes: [],
+    scenario: "standard",
+    seed,
+    mode: "pathogen",
+    manifesto: defaultManifesto,
+  });
+  return startGame({ ...cfg, titan: true, live: true });
 }
