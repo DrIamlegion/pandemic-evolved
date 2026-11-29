@@ -4,6 +4,12 @@ A Plague Inc–style outbreak simulation that runs entirely in the browser tab: 
 Vite, no backend. One seed and a day counter decide the whole run, which is why every shared link
 replays exactly, and why the balance sweeps can measure the same game a player is playing.
 
+## Community
+
+Runs, seeds and bug reports also live on Discord: **https://discord.gg/u98XR5qXaf**.
+`#how-to-play` has the short guide, `#seeds-and-runs` collects replay links, every issue opened
+here is mirrored into `#bugs-and-balance`, and published releases are posted in `#announcements`.
+
 ## Quick start
 
 ```bash
