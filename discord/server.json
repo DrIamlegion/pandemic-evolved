@@ -2,6 +2,7 @@
   "guild": "Pandemic: Evolved",
   "icon": "icon.png",
   "guildSettings": { "defaultMessageNotifications": "onlyMentions" },
+  "honeypot": { "channel": "🚨-honeypot" },
   "memberVerification": {
     "enabled": true,
     "description": "One outbreak, two chairs. Before you can read a channel: be decent, English in public channels, keep reports in the right channel, and back a claim with a seed and a day."
@@ -133,6 +134,11 @@
           "previous": ["feature-ideas"],
           "type": "text",
           "topic": "What the next build should do. Upvote with reactions, not +1 posts."
+        },
+        {
+          "name": "🚨-honeypot",
+          "type": "text",
+          "topic": "Do not post here. One message is an automatic soft ban; this channel is a trap."
         }
       ]
     },
