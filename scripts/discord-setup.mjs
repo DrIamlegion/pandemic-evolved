@@ -2,10 +2,17 @@
 /**
  * Builds the community server described in `discord/server.json`, over the Discord REST API.
  *
- * Discord has no endpoint for creating a guild, so the server itself is made by hand once; this
- * takes over the part that can be built: categories, text/forum/voice channels with their topics,
- * slowmode and forum tags, the role set with colours and permissions, the channel overwrites, the
- * `#start-here` copy, the welcome screen, the server icon and a never-expiring invite.
+ * Three things are done by hand first, because the API has no call for them — and nothing else is:
+ *
+ *   1. create the server            (there is no `POST /guilds`)
+ *   2. invite the bot               (Manage Channels, Manage Roles, Send Messages)
+ *   3. enable Community             (announcement channels and the welcome screen need it)
+ *
+ * After that this builds the whole blueprint: roles with colours and permissions, categories,
+ * text/forum/voice channels with their topics, slowmode and forum tags, the channel overwrites, the
+ * `#start-here` copy, the welcome screen, onboarding, the GitHub webhook, the server icon and a
+ * never-expiring invite. The icon is uploaded from `discord/icon.png`; the settings screen is not
+ * part of the runbook any more.
  *
  * It is idempotent and it never deletes: roles, categories and channels are found by name and
  * patched, a channel the bot has already posted in is left alone, and an existing invite is
