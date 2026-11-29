@@ -3,6 +3,7 @@ import { gameDate, fmtCount } from "../game/format";
 import type { GameState } from "../game/types";
 import { detectionRisk } from "../game/sim";
 import { AudioToggle } from "./AudioToggle";
+import { BrandMark } from "./BrandMark";
 import { DnaHelix } from "./DnaHelix";
 import type { Totals } from "../game/sim";
 
@@ -44,7 +45,10 @@ export function TopBar({
   return (
     <header className="hud">
       <div className="hud-brand">
-        <span className="hud-title">PANDEMIC EVOLVED</span>
+        <span className="hud-title">
+          <BrandMark />
+          PANDEMIC EVOLVED
+        </span>
         {/* The mode is a status line under the title, not a badge beside it: one dot that breathes,
             one short phrase, and the hairline after the block is the only box it needs. */}
         <span className={`hud-mode ${st.mode === "cure" ? "cure" : "pathogen"}`}>

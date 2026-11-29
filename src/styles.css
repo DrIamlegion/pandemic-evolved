@@ -98,6 +98,15 @@ button {
   line-height: 1;
 }
 
+/* The mark from `BrandMark.tsx`: the same particle the community tile carries. It rides at the
+   size of the type it sits beside — 13px next to the setup's 10px kicker, 17px in the command
+   bar — so it reads as a stamp on the wordmark rather than a second heading. */
+.brand-emblem {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
 .hud-date {
   font-size: 13px;
   color: #c4ced8;
@@ -951,6 +960,20 @@ button {
   letter-spacing: 0.34em;
   color: var(--dna);
   text-transform: uppercase;
+  /* One line, as it shipped: the letterspaced caps needed the full width of the column, and the
+     mark above them must not be what breaks the label in two. */
+  white-space: nowrap;
+}
+
+.start-emblem {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.start-emblem .brand-emblem {
+  display: block;
+  width: 15px;
+  height: 15px;
 }
 
 .start-title {
@@ -7202,11 +7225,19 @@ button {
 }
 
 .hud-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.14em;
   color: #f0f4f8;
   white-space: nowrap;
+}
+
+.hud-title .brand-emblem {
+  width: 17px;
+  height: 17px;
 }
 
 .hud-mode {

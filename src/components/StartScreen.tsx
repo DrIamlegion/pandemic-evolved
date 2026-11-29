@@ -18,6 +18,7 @@ import {
   pathogenUnlocked,
   scenarioUnlocked,
 } from "../game/progress";
+import { BrandMark } from "./BrandMark";
 import { AudioToggle } from "./AudioToggle";
 import { MapView } from "./MapView";
 import { clearRun, loadCareer, loadRun, parseSeed } from "../game/storage";
@@ -170,7 +171,14 @@ export function StartScreen({
         <div className="setup-panel">
           <div className="start-head">
             <div className="start-top">
-              <div className="start-kicker">OUTBREAK COMMAND</div>
+              {/* The mark rides above the kicker, not inside it: 10px of letterspaced caps already
+                  filled the row, and the emblem pushed "OUTBREAK COMMAND" onto two lines. */}
+              <div>
+                <span className="start-emblem">
+                  <BrandMark />
+                </span>
+                <div className="start-kicker">OUTBREAK COMMAND</div>
+              </div>
               <div className="start-tools">
                 <AudioToggle variant="start" />
                 {onFieldManual && (
