@@ -1,0 +1,58 @@
+name: Discord releases
+
+# Publishes every published GitHub release into #announcements through the channel's own webhook,
+# kept in the repo secret DISCORD_RELEASES_WEBHOOK_URL. The message is a plain-text headline plus
+# an embed with the release body, so it stays readable when embeds are suppressed — the same rule
+# as the issue notifier.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the release to Discord
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_RELEASES_WEBHOOK_URL }}
+          NAME: ${{ github.event.release.name }}
+          TAG: ${{ github.event.release.tag_name }}
+          URL: ${{ github.event.release.html_url }}
+          BODY: ${{ github.event.release.body }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WEBHOOK_URL:-}" ]; then
+            echo "DISCORD_RELEASES_WEBHOOK_URL is not set on this repository" >&2
+            exit 1
+          fi
+          node --input-type=module <<'JS'
+          const tag = process.env.TAG ?? "";
+          const name = (process.env.NAME || tag).slice(0, 200);
+          const pre = process.env.PRERELEASE === "true";
+          const body = (process.env.BODY ?? "").slice(0, 3500);
+          const payload = {
+            content: `**${name}** (\`${tag}\`)${pre ? " · pre-release" : ""}\n${process.env.URL}`,
+            embeds: [
+              {
+                title: name,
+                url: process.env.URL,
+                color: pre ? 15105570 : 3447003,
+                description: body || "No release notes.",
+              },
+            ],
+            allowed_mentions: { parse: [] },
+          };
+          const response = await fetch(`${process.env.WEBHOOK_URL}?wait=true`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const text = await response.text();
+          console.log(`discord ${response.status} ${text.slice(0, 300)}`);
+          if (!response.ok) process.exit(1);
+          JS
