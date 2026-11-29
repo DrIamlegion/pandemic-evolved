@@ -1,0 +1,48 @@
+name: Discord issues
+
+# Discord no longer formats GitHub payloads for plain webhooks (a native GitHub webhook on the
+# channel webhook answers 400 "Cannot send an empty message"), so the issue is rendered here and
+# posted to the same webhook as an embed. The URL lives in the repo secret
+# DISCORD_GITHUB_WEBHOOK_URL, never in this file.
+
+on:
+  issues:
+    types: [opened, reopened, closed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the issue to Discord
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_GITHUB_WEBHOOK_URL }}
+          ACTION: ${{ github.event.action }}
+          NUMBER: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          URL: ${{ github.event.issue.html_url }}
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WEBHOOK_URL:-}" ]; then
+            echo "DISCORD_GITHUB_WEBHOOK_URL is not set on this repository" >&2
+            exit 1
+          fi
+          color=14713412
+          case "$ACTION" in
+            closed) color=3066993 ;;
+            reopened) color=15105570 ;;
+          esac
+          body=$(printf '%s' "${BODY:-}" | tr '\n' ' ' | cut -c1-300)
+          jq -n \
+            --arg title "#${NUMBER} ${TITLE}" \
+            --arg url "$URL" \
+            --arg author "$AUTHOR" \
+            --arg action "$ACTION" \
+            --arg body "$body" \
+            --argjson color "$color" \
+            '{embeds:[{title:$title,url:$url,color:$color,description:$body,footer:{text:("issue " + $action + " door " + $author)}}]}' \
+            | curl -fsS -X POST -H "Content-Type: application/json" --data @- "$WEBHOOK_URL"
