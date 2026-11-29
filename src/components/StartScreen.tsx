@@ -1,0 +1,493 @@
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { DIFFICULTIES, PATHOGENS } from "../game/evolution";
+import { GENE_CATEGORY_LABEL, GENE_ORDER, GENE_SLOTS, GENES, toggleGene } from "../game/genes";
+import { SCENARIOS, SCENARIO_ORDER } from "../game/scenarios";
+import {
+  MANIFESTO_BLAMES,
+  MANIFESTO_MOTIVES,
+  MANIFESTO_TOPICS,
+  defaultManifesto,
+  manifestoFx,
+} from "../game/manifesto";
+import { REGION_BY_ID } from "../game/regions";
+import { dailyLabel, dailySeed } from "../game/daily";
+import {
+  difficultyUnlocked,
+  loadProgress,
+  pathogenUnlocked,
+  scenarioUnlocked,
+} from "../game/progress";
+import { AudioToggle } from "./AudioToggle";
+import { MapView } from "./MapView";
+import { clearRun, loadCareer, loadRun, parseSeed } from "../game/storage";
+import type { StartConfig } from "../game/sim";
+import type {
+  DifficultyId,
+  GameMode,
+  GameState,
+  GeneId,
+  Manifesto,
+  PathogenId,
+  ScenarioId,
+} from "../game/types";
+
+const PATHOGEN_ORDER: PathogenId[] = ["bacteria", "virus", "fungus"];
+const DIFFICULTY_ORDER: DifficultyId[] = ["casual", "normal", "brutal"];
+
+export function StartScreen({
+  onStart,
+  onContinue,
+  onFieldManual,
+  focusTitle = false,
+}: {
+  onStart: (cfg: StartConfig) => void;
+  /** Resume the run the last session left behind; it is paused on arrival. */
+  onContinue?: (saved: GameState) => void;
+  /** The header's field manual trigger; the `?` key is handled by the app. */
+  onFieldManual?: () => void;
+  /** Set when a finished run restarts, so the keyboard lands on the setup. */
+  focusTitle?: boolean;
+}) {
+  const progress = loadProgress();
+  // Read once on arrival: this screen is the only place that offers a resume, and the run it names is
+  // exactly the one the tab last wrote. The career record is read with it for the service strip.
+  const [saved, setSaved] = useState<GameState | null>(() => loadRun());
+  const [career] = useState(() => loadCareer());
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // Arriving here from "New outbreak" would otherwise drop focus on the body;
+  // the setup screen takes it, the same way the laboratory and the result card do.
+  useEffect(() => {
+    if (focusTitle) titleRef.current?.focus();
+  }, [focusTitle]);
+  const [pathogen, setPathogen] = useState<PathogenId>("bacteria");
+  const [difficulty, setDifficulty] = useState<DifficultyId>("normal");
+  const [mode, setMode] = useState<GameMode>("pathogen");
+  const [name, setName] = useState("Novel Pathogen");
+  const [origin, setOrigin] = useState<string | null>(null);
+  const [scenario, setScenario] = useState<ScenarioId>("standard");
+  const [manifesto, setManifesto] = useState<Manifesto>(defaultManifesto);
+  const [genes, setGenes] = useState<GeneId[]>([]);
+  // The world can be random, today's shared seed, or a whole number the player types. `daily` is the
+  // mode; the input is the custom seed. A typed seed that is not a number disables the start instead
+  // of quietly falling back to a random world.
+  const [daily, setDaily] = useState(false);
+  const [seedInput, setSeedInput] = useState("");
+  const customSeed = parseSeed(seedInput);
+  const badSeed = seedInput.trim() !== "" && customSeed === null;
+  const seed = customSeed ?? (daily ? dailySeed() : undefined);
+  const story = manifestoFx(manifesto);
+
+  const slotsLeft = GENE_SLOTS - genes.length;
+
+  return (
+    <div className="start">
+      {/* The run the last session left behind. It is the first thing on the page because losing it is
+          the one mistake the setup screen cannot undo: continuing is one click, starting over is the
+          second button, and the autosave is cleared either way. */}
+      {saved && (
+        <div className="save-banner" role="region" aria-label="Saved run">
+          <div className="sb-copy">
+            <span className="sb-kicker">AUTOSAVE // RUN IN PROGRESS</span>
+            <span className="sb-line">
+              <b>{saved.diseaseName}</b>
+              <span className="sb-sep" aria-hidden="true">
+                ·
+              </span>
+              {PATHOGENS[saved.pathogen].name}
+              <span className="sb-sep" aria-hidden="true">
+                ·
+              </span>
+              {saved.mode === "cure" ? "CURE" : "PATHOGEN"} SEAT
+              <span className="sb-sep" aria-hidden="true">
+                ·
+              </span>
+              DAY {saved.day}
+              <span className="sb-sep" aria-hidden="true">
+                ·
+              </span>
+              {REGION_BY_ID[saved.origin]?.name ?? saved.origin}
+            </span>
+          </div>
+          <div className="sb-actions">
+            <button
+              type="button"
+              className="sb-continue"
+              onClick={() => onContinue?.(saved)}
+              disabled={!onContinue}
+            >
+              CONTINUE SAVED RUN
+            </button>
+            <button
+              type="button"
+              className="sb-new"
+              onClick={() => {
+                clearRun();
+                setSaved(null);
+                titleRef.current?.focus();
+              }}
+            >
+              NEW OUTBREAK
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="start-stage">
+        <div className="setup-panel">
+          <div className="start-head">
+            <div className="start-top">
+              <div className="start-kicker">OUTBREAK COMMAND</div>
+              <div className="start-tools">
+                <AudioToggle variant="start" />
+                {onFieldManual && (
+                  <button
+                    type="button"
+                    className="start-manual"
+                    aria-haspopup="dialog"
+                    title="Field manual (?)"
+                    onClick={onFieldManual}
+                  >
+                    FIELD MANUAL <b>?</b>
+                  </button>
+                )}
+              </div>
+            </div>
+            <h1 className="start-title" tabIndex={-1} ref={titleRef}>
+              PANDEMIC<span>EVOLVED</span>
+            </h1>
+            <p className="start-tag">
+              {mode === "cure"
+                ? "You are the world. Fund the response, vaccinate the living and hold the line."
+                : "You are the disease. Evolve, spread, and outlast the cure."}
+            </p>
+          </div>
+
+          {/* The record is a strip, not a page: four numbers a returning player reads in a second. */}
+          <div className="sr-strip" aria-label="Service record">
+            <span className="sr-tag">SERVICE RECORD</span>
+            <span className="sr-cell">
+              <b>{career.runs}</b> RUNS
+            </span>
+            <span className="sr-cell">
+              <b>{career.wins}</b> WINS
+            </span>
+            <span className="sr-cell">
+              <b>{career.losses}</b> LOST
+            </span>
+            <span className="sr-cell">
+              <b>{career.bestDay === null ? "—" : career.bestDay}</b> BEST DAY
+            </span>
+            <span className="sr-seats">
+              OUTBREAK {career.seats.pathogen.wins}/{career.seats.pathogen.runs} · RESPONSE{" "}
+              {career.seats.cure.wins}/{career.seats.cure.runs}
+            </span>
+          </div>
+
+          <div className="field">
+            <label className="field-label" htmlFor="strain">
+              Strain designation
+            </label>
+            <input
+              id="strain"
+              className="field-input"
+              value={name}
+              maxLength={22}
+              spellCheck={false}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+
+          {/* The chair comes first: what you are is the one choice that changes every rule below it,
+              and it is the only choice with its own accent (copper for the strain, steel for the
+              world). Wording is the interface's own; nothing here reads the simulation's prose. */}
+          <div className="field">
+            <span className="field-label">Side</span>
+            <div className="side-pick">
+              <button
+                type="button"
+                className={`side-option${mode === "pathogen" ? " active" : ""}`}
+                style={{ "--side": "var(--dna)" } as CSSProperties}
+                onClick={() => setMode("pathogen")}
+                aria-pressed={mode === "pathogen"}
+              >
+                <span className="side-role">Outbreak</span>
+                <span className="side-name">The pathogen</span>
+                <span className="side-desc">Evolve the strain and outrun the programme.</span>
+              </button>
+              <button
+                type="button"
+                className={`side-option${mode === "cure" ? " active" : ""}`}
+                style={{ "--side": "var(--holo)" } as CSSProperties}
+                onClick={() => setMode("cure")}
+                aria-pressed={mode === "cure"}
+              >
+                <span className="side-role">Response</span>
+                <span className="side-name">The world</span>
+                <span className="side-desc">Fund the labs, vaccinate and close the borders.</span>
+              </button>
+            </div>
+            <p className="field-note">
+              {mode === "cure"
+                ? "Same outbreak, same seed, other chair: fund the labs, vaccinate countries and close borders while the pathogen evolves on its own."
+                : "Evolve the outbreak and outrun the cure programme."}
+            </p>
+          </div>
+
+          <div className="field">
+            <span className="field-label">Pathogen</span>
+            <div className="pathogen-list">
+              {PATHOGEN_ORDER.map((id) => {
+                const p = PATHOGENS[id];
+                const active = pathogen === id;
+                const unlocked = pathogenUnlocked(progress, id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`pathogen${active ? " active" : ""}${unlocked ? "" : " locked"}`}
+                    style={{ "--pc": p.color } as CSSProperties}
+                    onClick={() => unlocked && setPathogen(id)}
+                    disabled={!unlocked}
+                    title={unlocked ? p.tagline : "Win with the previous pathogen to unlock"}
+                  >
+                    <span className="pathogen-dot" />
+                    <span className="pathogen-body">
+                      <span className="pathogen-top">
+                        <b>{p.name}</b>
+                        <i>{unlocked ? p.tagline : "LOCKED"}</i>
+                      </span>
+                      <span className="pathogen-desc">
+                        {unlocked ? p.description : `Win a run as ${PATHOGEN_ORDER[PATHOGEN_ORDER.indexOf(id) - 1]} to unlock.`}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="field">
+            <span className="field-label">Difficulty</span>
+            <div className="choice-row">
+              {DIFFICULTY_ORDER.map((id) => {
+                const unlocked = difficultyUnlocked(progress, id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`choice-card${difficulty === id ? " active" : ""}${unlocked ? "" : " locked"}`}
+                    onClick={() => unlocked && setDifficulty(id)}
+                    disabled={!unlocked}
+                    title={unlocked ? undefined : "Win a run above Casual to unlock Brutal"}
+                  >
+                    <span className="choice-name">{DIFFICULTIES[id].name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="field-note">
+              {mode === "cure" ? DIFFICULTIES[difficulty].cureBlurb : DIFFICULTIES[difficulty].blurb}
+            </p>
+          </div>
+
+          <div className="field">
+            <span className="field-label">Scenario</span>
+            <div className="scenario-row">
+              {SCENARIO_ORDER.map((id) => {
+                const unlocked = scenarioUnlocked(progress, id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`scenario-pill${scenario === id ? " active" : ""}${unlocked ? "" : " locked"}`}
+                    onClick={() => unlocked && setScenario(id)}
+                    disabled={!unlocked}
+                    title={unlocked ? SCENARIOS[id].blurb : "Win a run to unlock scenarios"}
+                  >
+                    {SCENARIOS[id].name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="field-note">{SCENARIOS[scenario].blurb}</p>
+          </div>
+
+          {scenario === "fakenews" && (
+            <div className="field">
+              <span className="field-label">
+                The story <i className="gene-slots">spread {story.virality} · belief {story.plausibility}</i>
+              </span>
+              <div className="scenario-row">
+                {MANIFESTO_TOPICS.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    className={`scenario-pill${manifesto.topic === o.id ? " active" : ""}`}
+                    title={o.blurb}
+                    onClick={() => setManifesto({ ...manifesto, topic: o.id })}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <div className="scenario-row">
+                {MANIFESTO_MOTIVES.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    className={`scenario-pill${manifesto.motive === o.id ? " active" : ""}`}
+                    title={o.blurb}
+                    onClick={() => setManifesto({ ...manifesto, motive: o.id })}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <div className="scenario-row">
+                {MANIFESTO_BLAMES.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    className={`scenario-pill${manifesto.blame === o.id ? " active" : ""}`}
+                    title={o.blurb}
+                    onClick={() => setManifesto({ ...manifesto, blame: o.id })}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <p className="field-note">
+                The world notices the outbreak {story.detection}× later and the cure runs{" "}
+                {story.cureSpeed}× its normal speed. The story stays in the link if you share it.
+              </p>
+            </div>
+          )}
+
+          <div className="field">
+            <span className="field-label">
+              Genes <i className="gene-slots">{slotsLeft} of {GENE_SLOTS} slots free</i>
+            </span>
+            <div className="gene-grid">
+              {GENE_ORDER.map((id) => {
+                const g = GENES[id];
+                const active = genes.includes(id);
+                const full = slotsLeft === 0 && !active;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`gene${active ? " active" : ""}`}
+                    onClick={() => setGenes((cur) => toggleGene(cur, id))}
+                    disabled={full}
+                    title={g.desc}
+                    aria-pressed={active}
+                  >
+                    <span className="gene-cat">{GENE_CATEGORY_LABEL[g.category]}</span>
+                    <span className="gene-name">{g.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="field-note">
+              Genes are carried for the whole run and stay in the link if you share it.
+            </p>
+          </div>
+
+          <div className="field">
+            <span className="field-label">World seed</span>
+            <div className="diff-row seed-row">
+              <button
+                type="button"
+                className={`diff-pill${!daily && customSeed === null ? " active" : ""}`}
+                onClick={() => {
+                  setDaily(false);
+                  setSeedInput("");
+                }}
+              >
+                Random
+              </button>
+              <button
+                type="button"
+                className={`diff-pill${daily ? " active" : ""}`}
+                onClick={() => {
+                  setDaily(true);
+                  setSeedInput("");
+                }}
+                title="The same world for everyone who starts today; a shared link reproduces it."
+              >
+                Daily · {dailyLabel()}
+              </button>
+              <input
+                className={`field-input seed-input${badSeed ? " is-bad" : ""}`}
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={9}
+                placeholder="Custom seed"
+                aria-label="Custom seed (optional)"
+                aria-invalid={badSeed}
+                value={seedInput}
+                onChange={(e) => {
+                  setSeedInput(e.target.value);
+                  setDaily(false);
+                }}
+              />
+            </div>
+            <p className="field-note">
+              {badSeed
+                ? "A seed is a whole number from 1 to 999,999,999."
+                : seed === undefined
+                  ? "Every outbreak draws its own world, or type a seed to replay a known one."
+                  : `Seed ${seed} — the link carries it, so the same world can be replayed.`}
+            </p>
+          </div>
+
+          <div className="setup-actions">
+            <button
+              type="button"
+              className={`begin-btn${mode === "cure" ? " is-cure" : ""}`}
+              disabled={!origin || badSeed}
+              onClick={() =>
+                origin &&
+                onStart({
+                  diseaseName: name,
+                  pathogen,
+                  difficulty,
+                  origin,
+                  genes,
+                  scenario,
+                  seed,
+                  mode,
+                  manifesto: scenario === "fakenews" ? manifesto : undefined,
+                })
+              }
+            >
+              {origin
+                ? `${mode === "cure" ? "Launch Response" : "Begin Outbreak"} in ${
+                    REGION_BY_ID[origin].name
+                  }`
+                : "Select an origin country"}
+            </button>
+            <p className="field-note">
+              Space pauses the clock · keys 1, 2 and 3 change speed mid-game.
+            </p>
+          </div>
+        </div>
+
+        <div className="setup-map">
+          <MapView states={null} selected={null} origin={origin} mode="setup" onSelect={setOrigin} />
+          <div className="origin-hint">
+            {origin ? (
+              <>
+                Origin: <b>{REGION_BY_ID[origin].name}</b> — click another country to change it
+              </>
+            ) : (
+              "Click a country on the map to choose where the outbreak begins"
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

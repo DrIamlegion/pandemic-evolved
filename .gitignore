@@ -1,0 +1,33 @@
+node_modules
+dist
+*.tsbuildinfo
+
+# Secrets: `.env.local` holds the desk's key. Only the empty template is tracked.
+.env*
+!.env.example
+
+# Local tooling and review material, not part of the game.
+.inspector-out/
+.balance/
+.dev.log
+.dev.pid
+.media-source/
+.map-cache/
+.map-studio/
+.cloud-attachments/
+.tmp/
+.agents/
+.claude/
+.specify/
+.impeccable/
+.freebuff/
+
+# Screenshots taken for review in the root; the real assets live in `public/`.
+/*.png
+
+# Editor and OS noise.
+.DS_Store
+Thumbs.db
+*.log
+*.pid
+npm-debug.log*

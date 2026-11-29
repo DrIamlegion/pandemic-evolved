@@ -1,0 +1,53 @@
+{
+  "name": "pandemic-evolved",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "node --test scripts/format.test.mjs scripts/announce.test.mjs scripts/replay.test.mjs scripts/features.test.mjs scripts/evolution.test.mjs scripts/tooltip.test.mjs scripts/audit-math.test.mjs scripts/balance.test.mjs scripts/news-clip-pool.test.mjs scripts/ecosystem.test.mjs scripts/ecosystem-shadow.test.mjs scripts/social-mechanics.test.mjs scripts/social-mechanics-shadow.test.mjs scripts/region-report.test.mjs scripts/intel.test.mjs scripts/unique.test.mjs scripts/titan.test.mjs scripts/incubation.test.mjs scripts/field.test.mjs scripts/infiltration.test.mjs scripts/storage.test.mjs scripts/audio.test.mjs scripts/ui.test.mjs",
+    "balance": "node scripts/balance-sweep.mjs",
+    "balance:clones": "node scripts/clone-sweep.mjs",
+    "balance:spread": "node scripts/spread-sweep.mjs",
+    "balance:lethality": "node scripts/lethality-sweep.mjs",
+    "balance:treatment": "node scripts/treatment-sweep.mjs",
+    "balance:care": "node scripts/care-sweep.mjs",
+    "balance:cure": "node scripts/cure-sweep.mjs",
+    "balance:titan": "node scripts/balance-sweep.mjs --titan --seeds=1,2,3,4,5,6 --brutal-seeds=1,3,5,7,9,11",
+    "balance:titan:cure": "node scripts/cure-sweep.mjs --titan --seeds=2 --policies=mixed",
+    "balance:quota": "node scripts/quota-sweep.mjs",
+    "balance:probe": "node scripts/profile-probe.mjs",
+    "balance:gap": "node scripts/gap-sweep.mjs",
+    "balance:traits": "node scripts/trait-sweep.mjs",
+    "balance:walkover": "node scripts/walkover-sweep.mjs",
+    "map:preview": "node scripts/map-preview.mjs",
+    "inspect": "node scripts/ui-inspect.mjs",
+    "ui:gate": "node scripts/ui-inspect.mjs --gate",
+    "check": "npm test && npm run build && npm run ui:gate && npm run balance",
+    "map:data": "node scripts/map-data.mjs",
+    "map:relief": "node scripts/map-relief.mjs",
+    "news:clip": "node scripts/news-clip.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "d3-geo": "^3.1.1",
+    "maplibre-gl": "^6.20.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.1.9",
+    "@types/react-dom": "^19.1.7",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^4.7.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.3"
+  }
+}

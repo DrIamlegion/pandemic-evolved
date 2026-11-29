@@ -1,0 +1,139 @@
+# Pandemic: Evolved — v1.0
+
+A Plague Inc–style outbreak simulation that runs entirely in the browser tab: React 19, TypeScript,
+Vite, no backend. One seed and a day counter decide the whole run, which is why every shared link
+replays exactly, and why the balance sweeps can measure the same game a player is playing.
+
+## Quick start
+
+```bash
+npm install
+npm run dev      # Vite dev server; open the printed http://127.0.0.1:5173
+npm run build    # tsc -b && vite build into dist/
+npm run preview  # serve the production build
+```
+
+Deploying is static hosting: point itch.io (HTML5), Vercel, Netlify or GitHub Pages at the contents
+of `dist/`. There is no server, no database and no key to configure.
+
+## Hosting: GitHub Pages (or any static host)
+
+`vite.config.ts` sets `base: "./"`, so one `dist/` works at a domain root and under GitHub Pages'
+project subpath (`https://<user>.github.io/<repo>/`). Every public file is addressed through
+`src/assetUrl.ts`, because a path built at runtime cannot be rewritten by the bundler.
+
+`.github/workflows/deploy.yml` runs `npm ci`, `npm test` and `npm run build` on every push to `main`
+(and on demand from the Actions tab), then publishes `dist/` with `actions/upload-pages-artifact`
+and `actions/deploy-pages`. Enable it once under **Settings → Pages → Build and deployment →
+Source: GitHub Actions**, or with:
+
+```bash
+gh api -X POST repos/:owner/:repo/pages -f build_type=workflow
+```
+
+A static host has no `/api/intel`, so the live news desk is opt-in there: in a production build the
+endpoint is empty and the desk keeps the simulation's own bulletins — no failed request in the
+console. To host the desk as well, deploy `api/intel.ts` (Vercel, Cloudflare Workers) and build with
+`VITE_INTEL_ENDPOINT=https://your-host/api/intel`. The model key stays server-side in
+`GEMINI_API_KEY`; never prefix it with `VITE_`, which would inline it into the bundle.
+
+## The two chairs
+
+| Chair | You are | You win when |
+|---|---|---|
+| **The pathogen** | The strain. Evolve traits, spread across 34 regions, outrun the cure. | The world collapses before the cure completes. |
+| **The world** | The response. Fund labs, roll out doses, close borders. | The cure completes, or the outbreak burns out on its own. |
+
+Both chairs play the same outbreak and the same seed: the other side is simulated, not scripted.
+
+## The BSL-4 workbench
+
+- **DNA** is earned by infections and milestones. Every trait you own raises the surcharge on the
+  next one, so a genome is a set of choices rather than a shopping list.
+- **Mutation matrix** — four rooms (transmission, symptoms, abilities, vaccine) plus the pathogen's
+  own unique power. Prerequisites gate the deeper tiers.
+- **Incubation** — a trait you pick in the lab is *grown*, not bought: 3–7 days depending on tier and
+  pathogen, one dish at a time, half the DNA back if you abandon it. Only grown traits can form the
+  eight **genetic synergies**, which pay on top of the two traits' own lines.
+- **Sequence alignment** (genome plate, optional) — match three base pairs to the target sequence and
+  the culture lands a day earlier.
+- **Media titration** (optical plate, optional) — bring pH and temperature into a ≥ 92% resonance
+  window for two extra DNA out of the sample.
+- **Clone bank** — a virus can spend DNA on clone cultures for straight infectivity.
+
+## Covert operations & the dossier
+
+Credits (earned as the world dies) buy operations against the three bodies that run the cure: the
+**research consortium**, the **health regulator** and the **world news network**.
+
+Each order opens a short protocol — signal alignment, audit redaction or data scrubbing — generated
+from the run's seed and day. A **clean execution** adds 25% to the effect and suppresses the alert it
+would have raised; a bypass or a wrong answer runs the order anyway and adds a trace. Alert prices
+the next operation against that body, and a hardened institution turns counter-intelligence on you.
+
+Everything the run does becomes evidence: cultures, pairs, countermeasures and covert orders land in
+the **STRAIN DOSSIER** (laboratory footer, or the summary plate on the result card).
+
+## Saves, career, seeds & sharing
+
+- The active run autosaves to `localStorage` (debounced, plus a write when the tab closes). The start
+  screen offers **CONTINUE SAVED RUN** with the pathogen, chair, day and origin; it resumes paused.
+- A finished run clears the save and lands in the **SERVICE RECORD**: runs, wins, losses and the
+  fastest winning day, per pathogen and per chair.
+- The world can be random, today's **Daily** seed, or a number you type. The result card copies
+  `Seed #12345 · Virus · Brutal · Day 184`, and the replay/challenge links carry the same run.
+- `?seed=7&day=150&origin=usa&pathogen=bacteria&difficulty=normal&mode=cure` rebuilds any state, for
+  review or bug reports. Without `play=1` it opens paused.
+
+## Field manual & audio
+
+`?` opens the four-tab **field manual** from any screen; `Esc` closes it. The sound is synthesized at
+runtime (no audio files): relay clicks, sample pings, lock-in chords, low warning pulses and news
+ticks. `AUDIO: ON` / `MUTED` sits in the setup header, the HUD and the lab topbar, and `M` toggles it.
+The engine starts on your first gesture and stays silent in a browser that blocks audio.
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| `Space` | Pause / resume |
+| `1` `2` `3` | Speed 1×, 2×, 3× |
+| `0` | Pause |
+| `L` / `E` | Open the laboratory |
+| `Shift+L` | Classic ↔ theatre layout |
+| `M` | Mute / unmute |
+| `?` | Field manual |
+| `Esc` | Close the top layer: manual, dossier, laboratory, news desk |
+| Arrow keys (map) | Roving cursor between regions |
+
+Shortcuts stay quiet while an input, select or textarea has focus, and whenever Ctrl/Cmd/Alt is held.
+
+## Build, test & balance
+
+```bash
+npm test          # node:test suites in scripts/ (determinism, features, balance math, UI)
+npm run build     # type check is part of the build
+npm run ui:gate   # drives Chromium over the five screens, 5/5 must pass
+npm run check     # test + build + ui:gate + the calibration sweep (222/288)
+npm run balance:cure   # the cure-side sweep; every row must report 0 timeouts
+```
+
+`npm run check` is a calibration gate, not a golden path: each cell is compared with the level that
+same arm reaches, so a losing normal seed is the calibrated result rather than a failed check.
+Balance constants live in `src/game/*` and are frozen — they move only with a sweep behind them
+(`npm run balance:<study>`, see `AGENTS.md`).
+
+## Layout
+
+```
+src/game/        the run: sim.ts (stepDay), types.ts, evolution.ts, regions.ts, storage.ts, …
+src/audio/       the procedural sound engine (soundscape.ts)
+src/components/  the screens; App.tsx composes them
+src/dev/         the contract runner and live inspector (dev builds only)
+scripts/         *.test.mjs, render harnesses and the balance sweeps
+public/          served at the root (map art, micrograph, news clips)
+docs/            ui-status.md — screens, style, measurements and the test contracts
+```
+
+`src/game/` imports no React, and `src/components/` never reads prose from the simulation: events
+carry `milestone` and `topic` flags, and the screens branch on those.

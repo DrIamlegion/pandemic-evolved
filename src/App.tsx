@@ -1,0 +1,879 @@
+import { useEffect, useReducer, useRef, useState } from "react";
+import { MapView } from "./components/MapView";
+import { SidePanel, type LabSelection } from "./components/SidePanel";
+import { StartScreen } from "./components/StartScreen";
+import { TheatreChrome } from "./components/TheatreChrome";
+import { TopBar } from "./components/TopBar";
+import { EndScreen } from "./components/EndScreen";
+import { CaseFile } from "./components/CaseFile";
+import { InfiltrationModal } from "./components/InfiltrationModal";
+import { FieldManualModal } from "./components/FieldManualModal";
+import { AudioToggle } from "./components/AudioToggle";
+import { LiveRegion } from "./components/LiveRegion";
+import { NewsReport } from "./components/NewsReport";
+import { ReplayBanner } from "./components/ReplayBanner";
+import { useBulletin } from "./components/useBulletin";
+import { useIntel } from "./components/useIntel";
+import { configOf, fixtureSearch, readFixture, replayFixture } from "./game/fixture";
+import { recordWin } from "./game/progress";
+import { clearRun, recordFinishedRun, saveRun } from "./game/storage";
+import { TOTAL_POP } from "./game/regions";
+import { complexitySurcharge } from "./game/evolution";
+import {
+  SPEED_MS,
+  alignSequence,
+  breachContainment,
+  buyNode,
+  cancelIncubation,
+  collectFieldSample,
+  markCaseRead,
+  startIncubation,
+  fireSpore,
+  popBubble,
+  runCure,
+  runInfiltration,
+  runOperation,
+  sellNode,
+  startGame,
+  stepDay,
+  titrateCulture,
+  totals,
+  travelFactor,
+} from "./game/sim";
+import type { StartConfig } from "./game/sim";
+import { useUnique } from "./game/unique";
+import type { GameState, MoveRecord } from "./game/types";
+import { OPERATIONS, operationBlocked } from "./game/ops";
+import type { OperId } from "./game/ops";
+import { INSTITUTION_ORDER, infiltrationChallenge, institutionEscalation } from "./game/institutions";
+import {
+  playAlertPulse,
+  playMilestoneTick,
+  playMutationLock,
+  playSamplePing,
+  toggleMuted,
+  unlockAudio,
+} from "./audio/soundscape";
+import type { InfiltrationChallenge } from "./game/institutions";
+import type { CureActionId } from "./game/cure";
+
+
+export default function App() {
+  const gameRef = useRef<GameState | null>(null);
+  const [speed, setSpeed] = useState(1);
+  const [selected, setSelected] = useState<string | null>(null);
+  // The revision is the app's only signal that something in the run changed; the autosave effect
+  // watches it, so a purchase and a day both reach disk without the simulation knowing about storage.
+  const [rev, bump] = useReducer((n: number) => n + 1, 0);
+  const [layout, setLayout] = useState<"classic" | "open">(() =>
+    window.localStorage.getItem("pandemic.layout") === "open" ? "open" : "classic",
+  );
+  const [page, setPage] = useState<"world" | "lab">(() =>
+    window.location.hash === "#lab" ? "lab" : "world",
+  );
+  const [replaying, setReplaying] = useState(false);
+  const [unlocked, setUnlocked] = useState<string[]>([]);
+  const replayRef = useRef<{ moves: MoveRecord[]; cursor: number } | null>(null);
+  const recordedRef = useRef(false);
+  const labTitleRef = useRef<HTMLHeadingElement>(null);
+  const labDoorRef = useRef<string | null>(null);
+  // The laboratory's status bar reads the trait the dossier is reading; the panel reports it up.
+  const [labTrait, setLabTrait] = useState<LabSelection | null>(null);
+  // The casefile drawer: the run's evidence, opened over the workbench so it cannot push the bay or
+  // the dossier into a scrollbar.
+  const [caseOpen, setCaseOpen] = useState(false);
+  // An operation waiting in the COVERT OPS terminal: the world's clock is held until it resolves.
+  const [covert, setCovert] = useState<{
+    op: OperId;
+    region: string | null;
+    challenge: InfiltrationChallenge;
+  } | null>(null);
+  const covertOrigin = useRef<HTMLElement | null>(null);
+  // The manual sits above every screen, so it has its own layer instead of a per-page one.
+  const [manualOpen, setManualOpen] = useState(false);
+  // A fixture is a link under review, not the player's run: it is never written over their save.
+  const fixtureRef = useRef(false);
+
+  // The door has to be read before the page changes: once the world unmounts, its
+  // button is gone and focus has already fallen back to <body>.
+  const openLab = () => {
+    // The world does not evolve a genome: in a cure run there is no laboratory page to open.
+    if (gameRef.current?.mode === "cure") return;
+    const el = document.activeElement as HTMLElement | null;
+    labDoorRef.current = el?.closest<HTMLElement>("[data-lab-door]")?.dataset.labDoor ?? null;
+    setPage("lab");
+  };
+
+  // The lab is a page with its own address, so a reload or the back button lands
+  // where the player left off instead of dropping them into the map.
+  useEffect(() => {
+    const sync = () => setPage(window.location.hash === "#lab" ? "lab" : "world");
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+
+  useEffect(() => {
+    const want = page === "lab" ? "#lab" : "";
+    if (window.location.hash === want) return;
+    // Both directions push an entry, so Back moves between the two pages instead
+    // of landing on the same page twice.
+    window.location.hash = want;
+    if (!want) {
+      // Drop the bare "#" left by clearing the fragment. This rewrites the entry
+      // that was just pushed, so Back still reaches the laboratory.
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+  }, [page]);
+
+  // Focus follows the page swap: the title takes it on arrival, and leaving hands
+  // it back to whichever door was used, since that door's node was unmounted.
+  useEffect(() => {
+    if (page === "lab") {
+      labTitleRef.current?.focus();
+      return;
+    }
+    const door = labDoorRef.current;
+    labDoorRef.current = null;
+    if (door) document.querySelector<HTMLElement>(`[data-lab-door="${door}"]`)?.focus();
+  }, [page]);
+
+  const toggleLayout = () =>
+    setLayout((cur) => {
+      const next = cur === "open" ? "classic" : "open";
+      window.localStorage.setItem("pandemic.layout", next);
+      if (next === "classic") setPage("world");
+      return next;
+    });
+
+  // Game clock. Interval rather than animation frames so the simulation keeps
+  // running when the tab is backgrounded and throttled; elapsed time is caught up.
+  useEffect(() => {
+    let last = performance.now();
+    let acc = 0;
+
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(now - last, 2000);
+      last = now;
+      const st = gameRef.current;
+      let dirty = false;
+
+      if (st) {
+        if (st.phase === "playing" && speed > 0 && page !== "lab" && !covert) {
+          acc += dt;
+          let guard = 0;
+          while (acc >= SPEED_MS[speed] && guard++ < 24 && st.phase === "playing") {
+            acc -= SPEED_MS[speed];
+            stepDay(st);
+            dirty = true;
+            // A replay re-simulates the run and re-applies the recorded moves on
+            // the day they were made, so the map plays back what actually happened.
+            // It outlives its last move: the run still has days to simulate, and
+            // only STOP or a new outbreak ends the replay.
+            const replay = replayRef.current;
+            if (replay) {
+              while (
+                replay.cursor < replay.moves.length &&
+                replay.moves[replay.cursor].day <= st.day
+              ) {
+                const move = replay.moves[replay.cursor++];
+                if (move.sold) sellNode(st, move.nodeId);
+                else buyNode(st, move.nodeId);
+              }
+            }
+          }
+        } else {
+          acc = 0;
+        }
+      }
+
+      if (dirty) bump();
+    }, 120);
+
+    return () => window.clearInterval(id);
+  }, [speed, page, covert]);
+
+  // Dev entry: ?seed=…&day=… boots a reproducible state instead of the start
+  // screen, so a UI state can be reviewed without playing up to it.
+  useEffect(() => {
+    const fixture = readFixture(window.location.search);
+    if (!fixture) return;
+    fixtureRef.current = true;
+    gameRef.current = replayFixture(fixture);
+    setSelected(fixture.config.origin);
+    setSpeed(fixture.paused ? 0 : 1);
+    bump();
+  }, []);
+
+  const st = gameRef.current;
+
+  // Autosave: one debounced write after the last change, plus one when the tab goes away. A finished
+  // run clears the slot instead, so the setup screen only ever offers a run that can still be played.
+  const saveTimer = useRef<number | null>(null);
+  useEffect(() => {
+    const game = gameRef.current;
+    if (!game) return;
+    if (game.phase !== "playing") {
+      // A fixture is a link under review: its ending must not delete the run the player left saved.
+      if (!fixtureRef.current) clearRun();
+      return;
+    }
+    if (fixtureRef.current || replayRef.current) return;
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      const live = gameRef.current;
+      if (live && live.phase === "playing" && !fixtureRef.current && !replayRef.current) saveRun(live);
+    }, 900);
+    return () => {
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    };
+  }, [rev, page]);
+
+  useEffect(() => {
+    const flush = () => {
+      const live = gameRef.current;
+      if (live && live.phase === "playing" && !fixtureRef.current && !replayRef.current) saveRun(live);
+    };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, []);
+
+  // One milestone feed drives both the spoken line and the broadcast insert.
+  const [bulletin, dismissBulletin] = useBulletin(st, speed);
+  // The optional live desk: an upgrade to the same bulletin, never a second story.
+  const intel = useIntel(st, bulletin);
+
+  // Cues are announcements, not inputs: each effect watches a number the run already publishes and
+  // plays only when it moves. Nothing here feeds back into the simulation.
+  const sampleCount = useRef(0);
+  useEffect(() => {
+    const count = gameRef.current?.fieldSamples.length ?? 0;
+    if (count > sampleCount.current) playSamplePing();
+    sampleCount.current = count;
+  }, [rev]);
+
+  const landedCulture = useRef<string | null>(null);
+  useEffect(() => {
+    const last = gameRef.current?.lastCulture;
+    const key = last ? `${last.nodeId}:${last.day}` : null;
+    if (key && key !== landedCulture.current) playMutationLock();
+    landedCulture.current = key;
+  }, [rev]);
+
+  const institutionLevels = useRef<Record<string, string>>({});
+  useEffect(() => {
+    const game = gameRef.current;
+    if (!game) return;
+    let escalated = false;
+    for (const id of INSTITUTION_ORDER) {
+      const level = institutionEscalation(game, id).level;
+      if (institutionLevels.current[id] !== level && (level === "HEIGHTENED" || level === "LOCKDOWN")) {
+        escalated = true;
+      }
+      institutionLevels.current[id] = level;
+    }
+    if (escalated) playAlertPulse();
+  }, [rev]);
+
+  const lastBulletin = useRef<number | null>(null);
+  useEffect(() => {
+    const id = bulletin?.id ?? null;
+    if (id === null || id === lastBulletin.current) return;
+    lastBulletin.current = id;
+    playMilestoneTick();
+  }, [bulletin]);
+
+  // Audio starts on the player's first gesture, never on load: the engine is built lazily and a
+  // suspended context is resumed from the listeners `unlockAudio` installs.
+  useEffect(() => {
+    unlockAudio();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // A field with focus keeps its keys, and browser/OS chords stay the browser's.
+      const target = e.target as HTMLElement | null;
+      const typing =
+        Boolean(target) &&
+        (target!.tagName === "INPUT" ||
+          target!.tagName === "TEXTAREA" ||
+          target!.tagName === "SELECT" ||
+          target!.isContentEditable);
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+      // The terminal owns every key while it is open, Esc and Tab included.
+      if (covert) return;
+      // The manual opens from anywhere — setup screen, world, laboratory — and holds Esc while it is
+      // up, so the laboratory's own Esc cannot fire underneath it.
+      if (manualOpen) {
+        // `?` toggles it shut as well as open; Esc is the layer's own close.
+        if (e.key === "Escape" || e.key === "?") setManualOpen(false);
+        return;
+      }
+      if (e.key === "?") {
+        e.preventDefault();
+        setManualOpen(true);
+        return;
+      }
+      if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        toggleMuted();
+        return;
+      }
+
+      // The laboratory page holds the clock and has no map controls. Esc and L back out of it;
+      // Esc closes the dossier drawer first, so one key backs out of the top layer.
+      if (page === "lab") {
+        if (e.key === "Escape" || e.key === "l" || e.key === "L") {
+          if (caseOpen) {
+            setCaseOpen(false);
+            return;
+          }
+          setPage("world");
+        }
+        return;
+      }
+      if (!gameRef.current || gameRef.current.phase !== "playing") return;
+      const key = e.key.toLowerCase();
+      if (e.code === "Space") {
+        e.preventDefault();
+        setSpeed((s) => (s === 0 ? 1 : 0));
+      } else if (e.key === "1" || e.key === "2" || e.key === "3") {
+        setSpeed(Number(e.key));
+      } else if (e.key === "0") {
+        setSpeed(0);
+      } else if (key === "l") {
+        // L is the laboratory, as the door's own label reads; the layout keeps Shift+L.
+        if (e.shiftKey) toggleLayout();
+        else openLab();
+      } else if (key === "e") {
+        openLab();
+      } else if (e.key === "Escape" && bulletin) {
+        // The news desk is the world's only dismissable layer: Esc closes it, never the run.
+        dismissBulletin();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [page, caseOpen, bulletin, dismissBulletin, covert, manualOpen]);
+
+  const handleStart = (cfg: StartConfig) => {
+    // A player's run always has an opponent; the calibrated sweeps and fixtures call `startGame`
+    // without this flag, which is what keeps their numbers the numbers they were measured at.
+    clearRun();
+    gameRef.current = startGame({ ...cfg, titan: true, live: true });
+    fixtureRef.current = false;
+    setSelected(cfg.origin);
+    setSpeed(1);
+    bump();
+  };
+
+  // Resume the autosaved run. It arrives paused, so the world does not spend days while the player
+  // reads the map they left; the clock is theirs to start.
+  const handleContinue = (saved: GameState) => {
+    gameRef.current = saved;
+    fixtureRef.current = false;
+    replayRef.current = null;
+    recordedRef.current = false;
+    setReplaying(false);
+    setUnlocked([]);
+    setSelected(saved.origin);
+    setSpeed(0);
+    if (saved.mode === "cure") setPage("world");
+    bump();
+  };
+
+  const handleBuy = (nodeId: string) => {
+    const game = gameRef.current;
+    if (!game) return;
+    if (buyNode(game, nodeId)) bump();
+  };
+
+  // The lab grows what the player picks: the DNA is reserved and the trait lands on the culture's
+  // last day (see `startIncubation`). The rail's own purchases and the clone bench stay immediate.
+  const handleIncubate = (nodeId: string) => {
+    const game = gameRef.current;
+    if (game && startIncubation(game, nodeId)) bump();
+  };
+
+  const handleCancelCulture = () => {
+    const game = gameRef.current;
+    if (game && cancelIncubation(game)) bump();
+  };
+
+  // The two optional bench protocols. Both live on the culture the bay already shows, so nothing
+  // here touches the clock, the sweeps or the replay: a player who ignores them runs the old dish.
+  const handleAlignSequence = (answer: string[]) => {
+    const game = gameRef.current;
+    if (game && alignSequence(game, answer)) {
+      playMutationLock();
+      bump();
+    }
+  };
+
+  const handleTitrateCulture = (ph: number, temp: number) => {
+    const game = gameRef.current;
+    if (!game || !titrateCulture(game, ph, temp)) return false;
+    playMutationLock();
+    bump();
+    return true;
+  };
+
+  // Opening the file is reading the new evidence: the badge clears in the run itself, so it survives
+  // a page swap or a reload rather than living in this component.
+  const toggleCaseFile = () => {
+    const opening = !caseOpen;
+    const game = gameRef.current;
+    if (opening && game) markCaseRead(game);
+    setCaseOpen(opening);
+  };
+
+  const handleSell = (nodeId: string) => {
+    const game = gameRef.current;
+    if (game && sellNode(game, nodeId)) bump();
+  };
+
+  const handleSpore = () => {
+    const game = gameRef.current;
+    if (game && fireSpore(game)) bump();
+  };
+
+  // The laboratory's special tab: the pathogen's own power. The rules it switches on live in
+  // `unique.ts` and are read by the tick only while the power is active.
+  const handleUnique = () => {
+    const game = gameRef.current;
+    if (!game) return null;
+    const result = useUnique(game);
+    if (!result.ok) return null;
+    bump();
+    return result.headline;
+  };
+
+  // An order against a body opens the terminal; the wave and the rollout are aimed at the world and
+  // stay one click, because there is no institution to get past.
+  const handleOperation = (id: OperId, region: string | null) => {
+    const game = gameRef.current;
+    if (!game) return;
+    const target = OPERATIONS[id].target;
+    if (target) {
+      if (operationBlocked(game, id, region)) return;
+      covertOrigin.current = document.activeElement as HTMLElement | null;
+      setCovert({ op: id, region, challenge: infiltrationChallenge(game, target, id) });
+      return;
+    }
+    if (runOperation(game, id, region) === null) bump();
+  };
+
+  // Focus goes back to the order that opened the terminal. That button is on cooldown as soon as the
+  // order lands, and a disabled button cannot take focus, so the fallback is the next live order and
+  // then the room's own tab.
+  const closeCovert = () => {
+    const op = covert?.op;
+    const origin = covertOrigin.current;
+    setCovert(null);
+    window.requestAnimationFrame(() => {
+      const next =
+        document.querySelector<HTMLElement>(`[data-op="${op}"]:not(:disabled)`) ??
+        document.querySelector<HTMLElement>(".ops-rows .opc-cta:not(:disabled)") ??
+        document.querySelector<HTMLElement>(".side-tabs [aria-selected=\"true\"]") ??
+        origin;
+      next?.focus();
+    });
+  };
+
+  const handleCure = (id: CureActionId, region: string | null) => {
+    const game = gameRef.current;
+    if (game && runCure(game, id, region) === null) bump();
+  };
+
+  const handleBubble = (id: number) => {
+    const game = gameRef.current;
+    if (game && popBubble(game, id)) bump();
+  };
+
+  // The map's own harvest: a field sample is DNA lying in a country, paid the moment it is clicked.
+  const handleSample = (id: string) => {
+    const game = gameRef.current;
+    if (game && collectFieldSample(game, id)) {
+      playSamplePing();
+      bump();
+    }
+  };
+
+  // A sealed border is not the end of the route: four DNA buys a corridor into the neighbour.
+  const handleBreach = (region: string) => {
+    const game = gameRef.current;
+    if (game && breachContainment(game, region) === null) bump();
+  };
+
+  const handleReplay = () => {
+    const game = gameRef.current;
+    if (!game || !game.moves.length) return;
+    const moves = [...game.moves];
+    gameRef.current = startGame({ ...configOf(game), seed: game.seed });
+    replayRef.current = { moves, cursor: 0 };
+    recordedRef.current = true;
+    setReplaying(true);
+    setUnlocked([]);
+    setSpeed(2);
+    setSelected(game.origin);
+    bump();
+  };
+
+  const exitReplay = () => {
+    replayRef.current = null;
+    setReplaying(false);
+  };
+
+  // "New outbreak" comes back here, and that path should land focus on the setup
+  // instead of the body; a first page load should not steal focus.
+  const restartedRef = useRef(false);
+
+  const handleRestart = () => {
+    restartedRef.current = true;
+    clearRun();
+    gameRef.current = null;
+    replayRef.current = null;
+    recordedRef.current = false;
+    setReplaying(false);
+    setUnlocked([]);
+    setSelected(null);
+    setSpeed(1);
+    bump();
+  };
+
+  // Unlocks are recorded once, when a run ends.
+  const phase = st?.phase ?? null;
+  useEffect(() => {
+    const game = gameRef.current;
+    if (!game || game.phase === "playing" || recordedRef.current) return;
+    recordedRef.current = true;
+    // The career record counts the run whichever side won, and the autosave goes with it: a finished
+    // run is not one the setup screen should offer to resume.
+    recordFinishedRun(game);
+    if (!fixtureRef.current) clearRun();
+    setUnlocked(game.phase === "won" ? recordWin(game).unlocked : []);
+  }, [phase]);
+
+  if (!st) {
+    return (
+      <>
+        <StartScreen
+          onStart={handleStart}
+          onContinue={handleContinue}
+          onFieldManual={() => setManualOpen(true)}
+          focusTitle={restartedRef.current}
+        />
+        {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+      </>
+    );
+  }
+
+  const summary = totals(st);
+  const deadShare = summary.dead / TOTAL_POP;
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const runConfig = { ...configOf(st), seed: st.seed };
+  const shareUrl = `${base}${fixtureSearch(runConfig, { day: st.day, play: true })}`;
+  const challengeUrl = `${base}${fixtureSearch(runConfig, {
+    beat: { deadPct: deadShare * 100, day: st.day },
+  })}`;
+  const alertAvg =
+    Object.values(st.regions).reduce((sum, r) => sum + r.alert, 0) /
+    Math.max(1, Object.keys(st.regions).length);
+  const threat =
+    deadShare > 0.5 ? "EXTINCTION" : deadShare > 0.2 ? "CRITICAL" : deadShare > 0.05 ? "ELEVATED" : "LOW";
+  const sysTone = deadShare > 0.2 ? " crit" : deadShare > 0.05 ? " warn" : "";
+
+  const mapView = (
+    <MapView
+      states={st.regions}
+      selected={selected}
+      mode="game"
+      bubbles={st.bubbles}
+      fieldSamples={st.fieldSamples}
+      travel={travelFactor(summary.dead / TOTAL_POP)}
+      titan={st.titan}
+      day={st.day}
+      cure={st.cure}
+      researchCapacity={st.researchCapacity}
+      onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
+      onBubble={handleBubble}
+      onSample={handleSample}
+    />
+  );
+
+  // Once the run is over the result card owns the screen; the world behind it
+  // goes inert so Tab cannot walk into the map, the rail or the chrome.
+  const runOver = st.phase !== "playing";
+
+  // The laboratory is a page, not an overlay: the world unmounts and the genome
+  // takes the window, with the same page tabs to come back.
+  if (page === "lab" && st?.mode !== "cure") {
+    return (
+      <div className={layout === "open" ? "game game-open" : "game"}>
+        <div className="lab-screen">
+          <header className="lab-header">
+            <button
+              type="button"
+              className="lab-back"
+              onClick={() => setPage("world")}
+              title="Back to the world (Esc)"
+            >
+              <span className="lab-back-long">← RETURN TO WORLD MAP</span>
+              <span className="lab-back-short">← MAP</span>
+            </button>
+            <span className="lab-clock" title="The clock is held while the genome is open">
+              <span className="lab-clock-long">STATUS: SIMULATION CLOCK HELD // BSL-4 LOCKDOWN</span>
+              <span className="lab-clock-short">CLOCK HELD // BSL-4</span>
+            </span>
+            <div className="lab-purse">
+              <AudioToggle variant="lab" />
+              <span className="lab-dna">
+                <svg className="lab-helix" viewBox="0 0 12 18" aria-hidden="true">
+                  <path d="M2.5 1.5c7 3.2 0 6.3 7 9.5s0 4.6-7 5.5" />
+                  <path d="M9.5 1.5c-7 3.2 0 6.3-7 9.5s0 4.6 7 5.5" />
+                  <path d="M3 4.5h6M3 7.5h6M3 11h6M3 14h6" />
+                </svg>
+                DNA RESERVES: <b>{Math.floor(st.dna)}</b>
+              </span>
+              <span
+                className="lab-complexity"
+                title="Every evolved trait raises the price of all the others"
+              >
+                COMPLEXITY SURCHARGE: +{complexitySurcharge(st.purchased, st.pathogen, st.taxScope)}{" "}
+                DNA
+              </span>
+            </div>
+            {/* The page title stays for the reader and for focus-on-open; the topbar itself is the
+                three-part instrument strip the workbench design asks for. */}
+            <h1 className="lab-title sr-only" tabIndex={-1} ref={labTitleRef}>
+              PANDEMIC EVOLVED — PATHOGEN WORKBENCH
+            </h1>
+          </header>
+          <SidePanel
+            st={st}
+            onBuy={handleBuy}
+            onIncubate={handleIncubate}
+            onCancelCulture={handleCancelCulture}
+            onSell={handleSell}
+            onSpore={handleSpore}
+            onUnique={handleUnique}
+            onOperation={handleOperation}
+            onCure={handleCure}
+            variant="lab"
+            onSelectTrait={setLabTrait}
+            onAlignSequence={handleAlignSequence}
+            onTitrateCulture={handleTitrateCulture}
+          />
+          <footer className="lab-footer">
+            {labTrait ? (
+              <>
+                <span>
+                  SELECTED: <b>{labTrait.name.toUpperCase()}</b>
+                </span>
+                <span className="lf-sep" aria-hidden="true">
+                  |
+                </span>
+                <span>
+                  TIER {labTrait.tier} {labTrait.category.toUpperCase()}
+                </span>
+                <span className="lf-sep" aria-hidden="true">
+                  |
+                </span>
+                <span className={labTrait.status === "READY TO EVOLVE" ? "lf-status ready" : "lf-status"}>
+                  {labTrait.status}
+                </span>
+              </>
+            ) : (
+              <span className="lf-status">SELECTED: —</span>
+            )}
+            <button
+              type="button"
+              className={`lf-case${caseOpen ? " is-open" : ""}`}
+              aria-expanded={caseOpen}
+              onClick={toggleCaseFile}
+            >
+              STRAIN DOSSIER
+              {st.caseUnread > 0 && !caseOpen && (
+                <span className="lf-case-new">
+                  NEW<span className="sr-only"> evidence on file</span>
+                </span>
+              )}
+            </button>
+          </footer>
+          {caseOpen && <CaseFile st={st} onClose={() => setCaseOpen(false)} />}
+        </div>
+        {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+      </div>
+    );
+  }
+
+  if (layout === "open") {
+    return (
+      <div
+        className="game game-open"
+        inert={runOver || Boolean(covert) || manualOpen || undefined}
+      >
+        <LiveRegion text={bulletin?.text ?? ""} />
+        {covert && (
+          <InfiltrationModal
+            st={st}
+            op={covert.op}
+            challenge={covert.challenge}
+            onCommit={(answer) => {
+              const game = gameRef.current;
+              if (!game) return false;
+              const result = runInfiltration(game, covert.op, covert.region, covert.challenge, answer);
+              if (result.ran) {
+                if (!result.clean) playAlertPulse();
+                bump();
+              }
+              return result.clean;
+            }}
+            onClose={closeCovert}
+          />
+        )}
+        {replaying && <ReplayBanner onStop={exitReplay} dormant={runOver} />}
+        <div className="theatre">
+          {/* The map keeps the same surface class as classic, so the grid and the
+              map backdrop come from one rule instead of a stage-wide duplicate. */}
+          <div className="map-area">
+            {mapView}
+          </div>
+          <TheatreChrome
+            st={st}
+            totals={summary}
+            intel={intel}
+            alertAvg={alertAvg}
+            threat={threat}
+            speed={speed}
+            onSpeed={setSpeed}
+            onOpenLab={st.mode === "cure" ? undefined : openLab}
+            onCure={handleCure}
+            pickedRegion={selected}
+          />
+          <div className="theatre-toggles">
+            <button type="button" className="layout-switch" onClick={toggleLayout} title="Switch layout (Shift+L)">
+              LAYOUT · OPEN
+            </button>
+            <button
+              type="button"
+              className="layout-switch is-manual"
+              onClick={() => setManualOpen(true)}
+              title="Field manual (?)"
+              aria-haspopup="dialog"
+            >
+              FIELD MANUAL · ?
+            </button>
+          </div>
+          <NewsReport
+            bulletin={bulletin}
+            intel={intel}
+            st={st}
+            totals={summary}
+            onClose={dismissBulletin}
+            dormant={runOver}
+          />
+          {speed === 0 && <div className="paused-badge">PAUSED</div>}
+        </div>
+        {(st.phase === "won" || st.phase === "lost") && (
+          <EndScreen
+            st={st}
+            totals={summary}
+            onRestart={handleRestart}
+            onReplay={st.mode === "pathogen" && st.moves.length ? handleReplay : undefined}
+            shareUrl={shareUrl}
+            challengeUrl={challengeUrl}
+            unlocked={unlocked}
+          />
+        )}
+        {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+      </div>
+    );
+  }
+
+  return (
+    <div className="game" inert={runOver || Boolean(covert) || manualOpen || undefined}>
+      <LiveRegion text={bulletin?.text ?? ""} />
+      {covert && (
+        <InfiltrationModal
+          st={st}
+          op={covert.op}
+          challenge={covert.challenge}
+          onCommit={(answer) => {
+            const game = gameRef.current;
+            if (!game) return false;
+            const result = runInfiltration(game, covert.op, covert.region, covert.challenge, answer);
+            if (result.ran) {
+              if (!result.clean) playAlertPulse();
+              bump();
+            }
+            return result.clean;
+          }}
+          onClose={closeCovert}
+        />
+      )}
+      {replaying && <ReplayBanner onStop={exitReplay} dormant={runOver} />}
+      <TopBar
+        st={st}
+        totals={summary}
+        speed={speed}
+        onSpeed={setSpeed}
+        layout={layout}
+        onToggleLayout={toggleLayout}
+        onFieldManual={() => setManualOpen(true)}
+      />
+
+      <div className="stage">
+        <div className="map-area">
+          {mapView}
+          <div className={`map-sys${sysTone}`} title="Live world telemetry">
+            <span className="sys-dot" />
+            <span className="sys-txt">
+              SYS · ALERT <b>{Math.round(alertAvg)}%</b> · THREAT <b>{threat}</b>
+            </span>
+          </div>
+          <NewsReport
+            bulletin={bulletin}
+            intel={intel}
+            st={st}
+            totals={summary}
+            onClose={dismissBulletin}
+            besideCard
+            dormant={runOver}
+          />
+          {speed === 0 && <div className="paused-badge">PAUSED</div>}
+        </div>
+
+        <SidePanel
+          st={st}
+          onBuy={handleBuy}
+          onSell={handleSell}
+          onSpore={handleSpore}
+          onUnique={handleUnique}
+          onOperation={handleOperation}
+          onBreach={handleBreach}
+          onCure={handleCure}
+          onOpenLab={st.mode === "cure" ? undefined : openLab}
+          pickedRegion={selected}
+        />
+      </div>
+
+      {(st.phase === "won" || st.phase === "lost") && (
+        <EndScreen
+          st={st}
+          totals={summary}
+          onRestart={handleRestart}
+          onReplay={st.mode === "pathogen" && st.moves.length ? handleReplay : undefined}
+          shareUrl={shareUrl}
+          challengeUrl={challengeUrl}
+          unlocked={unlocked}
+        />
+      )}
+      {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+    </div>
+  );
+}

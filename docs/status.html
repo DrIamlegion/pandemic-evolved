@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>pandemic-evolved — status</title>
+<style>
+  :root {
+    --ink: #171a1f;
+    --muted: #5b6472;
+    --line: #dfe3ea;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --accent: #a3232b;
+    --ok: #1f6b46;
+    --okbg: #e8f3ec;
+    --warn: #7a4a06;
+    --warnbg: #fbf1de;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 48px 28px 80px; }
+  header { border-bottom: 2px solid var(--ink); padding-bottom: 18px; margin-bottom: 32px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0; font-size: 15px; }
+  h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--accent); margin: 44px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+  }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 10px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  code {
+    font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #eef0f4; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 6px; font-size: 14.5px; background: var(--card); }
+  th, td { text-align: left; padding: 9px 12px; border: 1px solid var(--line); vertical-align: top; }
+  th { background: #eef0f4; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; margin: 16px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  .chip {
+    font: 600 12.5px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.04em;
+    text-transform: uppercase; padding: 7px 11px; border-radius: 999px;
+  }
+  .chip.ok { background: var(--okbg); color: var(--ok); border: 1px solid #c3ddcd; }
+  .chip.warn { background: var(--warnbg); color: var(--warn); border: 1px solid #ecdcbb; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 680px) { .two { grid-template-columns: 1fr; } main { padding: 32px 18px 60px; } }
+  @media print {
+    body { background: #fff; }
+    main { max-width: none; padding: 0; }
+    h2 { break-after: avoid; }
+    table, .card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>pandemic-evolved — waar staan we nu</h1>
+    <p class="sub">Plague Inc–achtig browserspel · React 19 + TypeScript + Vite, geen backend · status per 27 november 2026</p>
+    <div class="chips">
+      <span class="chip ok">check groen</span>
+      <span class="chip ok">108/108 tests</span>
+      <span class="chip ok">gate 222/288</span>
+      <span class="chip warn">2 designbevindingen open</span>
+    </div>
+  </header>
+
+  <h2>Project</h2>
+  <p>React 19 + TypeScript + Vite, geen backend: de simulatie draait in de tab en de schermen lezen die.
+  Geen git-repo — alles staat uncommitted in de working tree. Voertaal Nederlands, UI-copy en
+  codecomments in het Engels. Commentaar argueert en noemt de sweep waarmee een constante is gemeten.</p>
+
+  <h2>Huidige staat: groen</h2>
+  <table>
+    <thead><tr><th>Commando</th><th>Uitkomst</th></tr></thead>
+    <tbody>
+      <tr><td><code>npm test</code></td><td>108 tests, 108 pass, 0 fail</td></tr>
+      <tr><td><code>npm run build</code></td><td>tsc -b + vite build ok (alleen de bekende chunk-waarschuwing &gt;500 kB)</td></tr>
+      <tr><td><code>npm run balance</code></td><td>222/288 runs won, elke cel <code>ok</code></td></tr>
+      <tr><td><code>npm run check</code></td><td>exit 0 (test + build + gate)</td></tr>
+      <tr><td><code>npm run balance:cure -- --seeds=2 --difficulties=normal</code></td><td>exit 0</td></tr>
+    </tbody>
+  </table>
+  <p>Gate-niveaus (<code>GATE</code> in <code>scripts/lib/table.mjs</code>), bacteria/virus/fungus:
+  casual 100 / 100 / 100, normal 60,5 / 59,5 / 44,5, brutal 92 / 88 / 97,5. De faalband is het niveau
+  min 1,645 binomiale standaardfouten: een verliezende seed binnen de band is het gekalibreerde
+  resultaat, geen defect.</p>
+
+  <h2>Wat er inhoudelijk in zit</h2>
+  <table>
+    <thead><tr><th>Onderdeel</th><th>Omvang</th></tr></thead>
+    <tbody>
+      <tr><td>Evolutieboom</td><td>64 nodes: 28 symptom, 21 ability, 12 transmission, 3 cloning</td></tr>
+      <tr><td>Ziekten</td><td>bacteria, virus, fungus — elk eigen stats en complexiteit-surcharge</td></tr>
+      <tr><td>Difficulty</td><td>casual, normal, brutal</td></tr>
+      <tr><td>Genen</td><td>8: ATP Boost, Darwinist, Creationist, Teracyte, Aerocyte, Aquacyte, Cryophile, Thermophile</td></tr>
+      <tr><td>Scenario's</td><td>standard, Frozen World, Anti-Vax, Fake News, Sealed Borders, Heatwave (via <code>fx</code>: cureSpeed, detection, air/water, heat/cold)</td></tr>
+      <tr><td>Operaties (pathogeen)</td><td>5: Hack the lab · Bribe the regulator · Publish a bad trial (90 dagen, power 0,55) · Release a variant (10% herbesmetting) · Sabotage the rollout</td></tr>
+      <tr><td>Cure-modus</td><td>3 hefbomen: Fund the labs $6 (+10 capaciteit) · Vaccinate $5 (3% van één land) · Close the borders $4. Inkomen 0,6 m/dag, geschaald met de overlevenden</td></tr>
+      <tr><td>Extra systemen</td><td>wereld-die-leert (<code>attention</code>), daily seed, Fake News-manifest (topic/motive/blame), variant-release, <code>cureSide</code>-framing in het eindscherm</td></tr>
+    </tbody>
+  </table>
+  <div class="card">
+    <h3 style="margin-top:0">Determinisme en states bekijken</h3>
+    <p>Een run is een functie van seed en dagteller: <code>Math.random</code> bestaat één keer, om een seed
+    te kiezen, en er wordt geen klok gelezen voor gameplay. <code>scripts/replay.test.mjs</code> houdt dat
+    vast, en de app en de suite spelen dezelfde link via <code>replayFixture</code>.</p>
+    <p><code>?seed=7&amp;day=150&amp;origin=usa&amp;pathogen=bacteria&amp;difficulty=normal&amp;scenario=fakenews&amp;mode=cure&amp;play=1</code><br />
+    <span class="sub">Dag is geclampt op 500; zonder <code>play=1</code> staat de run gepauzeerd.</span></p>
+  </div>
+
+  <h2>Balans: gemeten, niet op gevoel</h2>
+  <p>Per as bestaat een sweep: <code>npm run balance:&lt;study&gt;</code> met spread, lethality, treatment,
+  traits, quota, clones, care, walkover, probe, gap en cure. Regels van het project: geen constante
+  verschuiven zonder sweep erachter, en waar getuned staat de sweep in het commentaar. Kalibratie
+  (<code>GATE</code>/<code>MEASURED</code>/<code>PLAY</code>) wordt niet stilzwijgend verschoven.
+  Profielen: <code>precise</code> en <code>human-limited</code> (25% lapse), plus <code>cadence</code>
+  als niet-speler-referentie.</p>
+
+  <h3>Cure-modus doorgemeten</h3>
+  <p>4 vaste policies (<code>idle</code>, <code>labs</code>, <code>vaccinate</code>, <code>mixed</code>)
+  × 2 origins × 12 seeds = 24 runs per cel, cap 2000 dagen, ziekte gespeeld door <code>autoEvolve</code>.
+  Een cel is de winstkans van de wereld: cure op 100% vóór de ziekte de collapse-share haalt.</p>
+  <table>
+    <thead><tr><th>Difficulty</th><th>Bacteria</th><th>Virus</th><th>Fungus</th></tr></thead>
+    <tbody>
+      <tr><td>casual</td><td>0% (idle bezwijkt ~dag 302)</td><td>0% (~200)</td><td>0% (idle 11/24; cure onbeslist op 2000)</td></tr>
+      <tr><td>normal</td><td>100% (idle 906)</td><td>79% idle → 92 / 100 / 100</td><td>100% (idle 763)</td></tr>
+      <tr><td>brutal</td><td>100% (idle 420)</td><td>0% idle → 96 / 100 / 92</td><td>100% (idle 320)</td></tr>
+    </tbody>
+  </table>
+  <p>Verdict per constante, vastgelegd in <code>CURE</code> in <code>src/game/cure.ts</code> en in de
+  header van <code>scripts/cure-sweep.mjs</code>:</p>
+  <ul>
+    <li><strong>Inkomen 0,6 is een schouder.</strong> Halveren naar 0,3 kost de labs-policy 16,7 pt
+    gepoold (p=0,02; brutal labs 63% tegen 96%), verdubbelen naar 1,2 levert +4,2 pt (p=0,31, ruis).</li>
+    <li><strong>Prijzen $6/$5/$4 bepalen tempo, niet de afloop.</strong> ×0,5 geeft 44,1 aankopen per run
+    in plaats van 10,2 bij dezelfde 24/24 winst; ×2 geeft 21/24 op brutal (−6,3 pt, p=0,08).</li>
+    <li><strong>Geld is niet de knellende factor.</strong> Met <code>idle</code> wint de wereld alsnog
+    normal bacteria (dag 906), normal fungus (763), brutal bacteria (420) en fungus (320): de
+    priority-cure financiert zichzelf uit de uitbraak die hij bestrijdt.</li>
+  </ul>
+
+  <h2>Openstaand (bewust niet gefixt)</h2>
+  <ol>
+    <li><strong>De difficulty-as is omgekeerd voor de cure-stoel.</strong> Het label is dat van de ziekte,
+    dus voor de wereld is casual de zwaarste stoel (verlies in elke cel) en brutal de makkelijkste
+    (5 van 9). Een cure-speler kiest op brutal het snelste onderzoeksprogramma.</li>
+    <li><strong>Zwaar vaccineren verhongert het onderzoek.</strong> Casual fungus: 0,0% doden, cure 34% op
+    dag 2000 (78% op 5000), want de priority-cure wordt betaald door de uitbraak die vaccinatie indamt.
+    Een echte keuze, maar zonder einde.</li>
+    <li><strong><code>autoEvolve</code> koopt cheapest-first</strong> en speelt de ziekte daardoor traag op
+    casual, met cure-runs van 4000+ dagen.</li>
+    <li><strong>Nog niet gedaan:</strong> de cure-afloop visueel in de browser bekijken; en de drie
+    instituties (lab/regulator/media) als objecten met eigen staat plus een
+    "infiltrate the vaccine"-tak.</li>
+  </ol>
+
+  <h2>Vraag om aan een ander model te stellen</h2>
+  <div class="card">
+    <p style="margin-top:0">Hier is de staat van een Plague Inc-alternatief met een cure-modus, met de
+    gemeten cijfers erbij. Geef een ontwerpvoorstel voor bevinding 1 en 2 dat de bestaande constanten
+    respecteert (geen herkalibratie zonder sweep) en dat meetbaar is met de bestaande
+    sweep-infrastructuur.</p>
+  </div>
+
+  <footer>Gegenereerd uit de working tree van <code>pandemic-evolved</code>; cijfers komen uit
+  <code>npm run check</code>, <code>scripts/cure-sweep.mjs</code> en de meetlogs in <code>.balance/</code>.</footer>
+</main>
+</body>
+</html>

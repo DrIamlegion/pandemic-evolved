@@ -1,0 +1,274 @@
+import test, { before } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { build } from "vite";
+import { DIFFICULTIES } from "../src/game/evolution.ts";
+import { UNIQUE_ACTIONS } from "../src/game/unique.ts";
+
+/**
+ * Render tests for the two screens the cure mode added or split: the rail (operations on the
+ * pathogen's chair, the response on the world's) and the setup screen's side choice. Both mount the
+ * real components, so a panel behind the wrong branch fails here rather than in a screenshot.
+ *
+ * The classic rail is three rooms now, so the tests either name the room they render (`initialTab`,
+ * the same prop the app uses) or pass none at all, which is how the rail's own default — the actions
+ * room, unless a country is already picked — is held to.
+ */
+
+const OUT = "node_modules/.cache/pandemic-ui";
+let ui;
+
+before(async () => {
+  await build({
+    configFile: false,
+    logLevel: "error",
+    ssr: { noExternal: true },
+    build: {
+      ssr: "scripts/ui-harness.tsx",
+      outDir: OUT,
+      emptyOutDir: true,
+      target: "node22",
+      minify: false,
+      rollupOptions: { output: { entryFileNames: "ui-harness.mjs" } },
+    },
+  });
+  ui = await import(pathToFileURL(resolve(OUT, "ui-harness.mjs")).href);
+});
+
+test("the laboratory's fourth tab follows the pathogen, with its one-sentence power", () => {
+  for (const pathogen of ["virus", "bacteria", "fungus"]) {
+    const action = UNIQUE_ACTIONS[pathogen];
+    const html = ui.renderLabTab(pathogen);
+    assert.ok(html.includes(`data-unique-tab="${action.id}"`), `${pathogen} gets its own room`);
+    assert.ok(html.includes(`>${action.tab}<`), `${pathogen} prints ${action.tab}`);
+    assert.ok(html.includes(action.oneLiner), "the room states the power in one sentence");
+  }
+});
+
+test("the rail is three rooms, and it opens on the actions one", () => {
+  const html = ui.renderDefaultRail("pathogen", null);
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 3, "three tabs");
+  for (const label of ["Status", "Actions", "Region"]) {
+    assert.ok(html.includes(`>${label}<`), `${label} is one of them`);
+  }
+  assert.match(html, /class="side-tab active"[^>]*>Actions</, "actions is the one that is open");
+  // Only the open room renders: the rail is a rail, not a page of everything at once.
+  assert.ok(html.includes("OPERATIONS"), "the actions room is what you can order");
+  assert.ok(!html.includes("Infectivity"), "and not the status card");
+  assert.ok(!html.includes("Population"), "and not the region room");
+});
+
+test("the run's own origin pick does not open the dossier for the player", () => {
+  // A run starts with its origin selected on the map. That is the game's state, not a request to
+  // read a country, so the rail still opens on the orders and waits for a click of its own.
+  const html = ui.renderDefaultRail("pathogen", "usa");
+  assert.match(html, /class="side-tab active"[^>]*>Actions</, "the orders are still the default");
+  assert.ok(html.includes("OPERATIONS"), "and they are what renders");
+  assert.ok(!html.includes("Population"), "not the origin's dossier");
+});
+
+test("the world's status room reads the programme, not the pathogen's specimen card", () => {
+  const html = ui.renderCureRail("status");
+  assert.match(html, /Global Response/);
+  for (const label of ["Research capacity", "Global attention", "Vaccinated / immune"]) {
+    assert.ok(html.includes(label), `${label} should be on the world's response panel`);
+  }
+  assert.ok(!html.includes("Infectivity"), "the disease's stats are the other chair's readout");
+  assert.ok(!html.includes("body-scan"), "the old still-image scan is gone");
+  assert.match(html, /class="bio-scan"/, "but the shared 2.5D scan is still the world's body");
+  assert.ok(!html.includes("OPEN LABORATORY"), "the world has no laboratory page");
+  assert.ok(!html.includes("GENOME"), "and no genome to summarise");
+  assert.ok(!html.includes("RESPONSE"), "the levers live in the actions room");
+  assert.ok(!html.includes("OPERATIONS"), "operations are the other chair's");
+});
+
+test("the world's actions room shows the three levers and nothing else", () => {
+  const html = ui.renderCureRail("actions");
+  assert.match(html, /RESPONSE/);
+  // The order the player gives, the office it is billed to, and what it buys.
+  for (const verb of ["FUND PROTOCOL", "ROLL OUT DOSES", "ENFORCE LOCKDOWN"]) {
+    assert.ok(html.includes(verb), `${verb} is one of the three orders`);
+  }
+  for (const name of ["FUND THE LABS", "VACCINATE TARGET", "CLOSE BORDERS"]) {
+    assert.ok(html.includes(name), `${name} should be on the world's rail`);
+  }
+  for (const cost of ["$6.0M", "$5.0M", "$4.0M"]) {
+    assert.ok(html.includes(cost), `the lever prints ${cost}`);
+  }
+  assert.ok(html.includes("+10 CAPACITY"), "the programme order says what the money buys");
+  assert.ok(html.includes("TARGET"), "and the two country orders name their target");
+  assert.ok(html.includes("$40m"), "the panel prints the budget it spends");
+  assert.ok(!html.includes("Global Response"), "the readings stay in the status room");
+});
+
+test("the pathogen's rail carries its genome summary and one door above the rooms", () => {
+  const html = ui.renderPathogenRail("status");
+  assert.ok(html.includes("Infectivity"), "the pathogen reads its own three stats");
+  assert.ok(html.includes("GENOME"), "the branch summary belongs to the status room");
+  assert.ok(html.includes("OPEN LABORATORY"), "the laboratory door is the pathogen's");
+  assert.ok(html.includes("rail-lab-door"), "and it is the rail's own door, not a link inside a room");
+  assert.ok(
+    html.indexOf("rail-lab-door") < html.indexOf("side-body"),
+    "it sits above the room's scroll layer, so every room opens on the same button",
+  );
+  assert.ok(!html.includes("Hack the lab"), "operations are not on this room");
+  assert.ok(!html.includes("RESPONSE"), "the world's panel is not on this chair");
+  assert.ok(!html.includes("Global Response"), "nor is the response dashboard");
+});
+
+test("the pathogen's actions room carries all five operations", () => {
+  const html = ui.renderPathogenRail("actions");
+  assert.match(html, /OPERATIONS/);
+  for (const name of [
+    "Hack the lab",
+    "Bribe the regulator",
+    "Publish a bad trial",
+    "Release a variant",
+    "Sabotage the rollout",
+  ]) {
+    assert.ok(html.includes(name), `${name} should be on the pathogen's rail`);
+  }
+  assert.ok(!html.includes("Infectivity"), "the disease card stays in the status room");
+});
+
+test("the region room shows the picked country, and says how to pick one otherwise", () => {
+  const picked = ui.renderPathogenRail("region");
+  assert.ok(picked.includes("United States"), "the dossier names the country");
+  assert.ok(picked.includes("Population"), "and prints its rows");
+  assert.ok(!picked.includes("Infectivity"), "without the status card behind it");
+
+  const empty = ui.renderEmptyRegionRail();
+  assert.ok(
+    empty.includes("Click a country on the map to open its dossier here."),
+    "nothing picked reads as an instruction, not a blank panel",
+  );
+});
+
+test("the open layout carries the world's three levers on its own strip", () => {
+  const html = ui.renderCureTheatre();
+  assert.match(html, /tc-cure-bar/, "the theatre prints its own response strip");
+  for (const name of ["FUND THE LABS", "VACCINATE TARGET", "CLOSE BORDERS"]) {
+    assert.ok(html.includes(name), `${name} should be reachable in the open layout`);
+  }
+  for (const cost of ["$6.0M", "$5.0M", "$4.0M"]) {
+    assert.ok(html.includes(cost), `the strip prints ${cost}, as the rail does`);
+  }
+  // The two country levers have to say which country they act on; the strip names it once.
+  assert.ok(html.includes("United States"), "the strip names the picked country");
+  assert.ok(html.includes("tc-cure-bar-target"), "and marks it as the target of those two buttons");
+});
+
+test("a blocked lever in the open layout says why", () => {
+  const html = ui.renderCureTheatre(null);
+  // The reason is printed on the button and repeated in its tooltip, so count the printed notes.
+  const asks = html.match(/class="tc-cure-btn-note">Pick a country on the map first</g) ?? [];
+  assert.equal(asks.length, 2, "Vaccinate and Close the borders both ask for a country");
+  assert.ok(!html.includes("tc-cure-bar-target"), "with nothing picked there is no target to name");
+});
+
+test("the pathogen's open layout has no response strip", () => {
+  const html = ui.renderPathogenTheatre();
+  assert.ok(!html.includes("tc-cure-bar"), "the world's strip is not on this chair");
+  assert.ok(!html.includes("FUND THE LABS"), "nor are its levers");
+  assert.ok(html.includes("LABORATORY"), "the DNA door is still the pathogen's");
+});
+
+test("the setup screen offers both chairs before a run starts", () => {
+  const html = ui.renderStart();
+  assert.match(html, /Side/);
+  assert.ok(html.includes("The pathogen"), "the pathogen can be chosen");
+  assert.ok(html.includes("The world"), "so can the world");
+  // The setup opens on the pathogen, and says so in its own words rather than describing the cure.
+  assert.match(html, /Evolve the outbreak and outrun the cure programme\./);
+});
+
+test("the tactical palette is frozen: matte tokens in, neon out", () => {
+  // The surface is a decision, not a mood: the palette is the contract every screen was redesigned
+  // against, and a token that drifts (or a cyberpunk green/cyan creeping back in) should fail here
+  // rather than in a screenshot nobody looks at. `src/styles.css` is read as text on purpose — this
+  // guards the stylesheet's source, not a rendered style the build could normalise away.
+  const css = readFileSync(resolve("src/styles.css"), "utf8");
+  const start = css.indexOf(":root {");
+  assert.ok(start >= 0, "styles.css still opens with a :root block");
+  const root = css.slice(start, css.indexOf("}", start));
+  for (const [token, value] of [
+    ["--bg", "#101317"],
+    ["--dna", "#e08244"],
+    ["--holo", "#4b96e6"],
+  ]) {
+    assert.match(root, new RegExp(`${token}:\\s*${value}`), `${token} keeps ${value}`);
+  }
+  for (const neon of ["#5ff0a8", "#7fe7ff"]) {
+    assert.ok(!css.toLowerCase().includes(neon), `${neon} is the old neon, not this interface`);
+  }
+});
+
+test("the status room reads the three institutions and the state each is in", () => {
+  const quiet = ui.renderInstitutionsRail({});
+  assert.match(quiet, /INSTITUTIONS/, "the block belongs to the status room");
+  for (const name of ["Research Consortium", "Global Health Regulator", "World News Network"]) {
+    assert.ok(quiet.includes(name), `${name} has a row of its own`);
+  }
+  assert.equal((quiet.match(/inst-badge normal/g) ?? []).length, 3, "nobody has been bought yet");
+  assert.ok(quiet.includes("NONE HARDENED"), "and the head says so");
+  assert.match(quiet, /style="width:2%"/, "an empty alert still draws its 4px bar");
+
+  // Each row also reads the body's own meter, and every one of those numbers is already in the run:
+  // the lab's research stock, the pace the regulator signs off, the attention on the outbreak.
+  for (const label of ["RESEARCH", "APPROVAL", "ATTENTION"]) {
+    assert.ok(quiet.includes(label), `${label} is read from a number the run already keeps`);
+  }
+  assert.equal((quiet.match(/inst-read-value/g) ?? []).length, 3, "one meter per body");
+  assert.ok(quiet.includes("sequencing intact"), "the lab reads untouched before the first hack");
+  assert.ok(quiet.includes("signing on time"), "and the regulator signs on time");
+  assert.ok(quiet.includes("desk quiet"), "the media desk is quiet until a trial is retracted");
+  assert.ok(!quiet.includes("OPERATIONS"), "the block is a readout, not a second set of buttons");
+
+  // A body hit inside the window is compromised, and the bar carries the alert it is carrying.
+  const bought = ui.renderInstitutionsRail({ lab: { alert: 30, hitDay: 5, hack: 4 } });
+  assert.match(bought, /class="inst inst-compromised"/);
+  assert.ok(bought.includes("COMPROMISED"), "the badge names the state");
+  assert.match(bought, /style="width:30%"/, "the bar is the alert, not a fixed fill");
+  assert.match(bought, /queue sabotaged 4d ago/, "the reading says when the queue was bent");
+
+  // A trial outlives its own button: while the effect is live the media reads as sceptical.
+  const retracted = ui.renderInstitutionsRail({ media: { alert: 20, hitDay: 7, trial: 6 } });
+  assert.match(retracted, /sceptical 2d ago/, "the media meter carries the retracted study");
+
+  // A body past the line is hardened: the state, the count in the head, and the amber reading.
+  const wall = ui.renderInstitutionsRail({ media: { alert: 75, hitDay: null } });
+  assert.match(wall, /class="inst inst-hardened"/);
+  assert.ok(wall.includes("HARDENED"), "a hardened body is labelled");
+  assert.ok(wall.includes("1 HARDENED"), "and the head counts it");
+  assert.match(wall, /style="width:75%"/);
+});
+
+test("an operation prints the body it is aimed at, and what that body costs", () => {
+  const soft = ui.renderInstitutionsRail({}, "actions");
+  for (const short of ["LAB", "REGULATOR", "MEDIA"]) {
+    assert.ok(soft.includes(`<b>${short}</b>`), `${short} is named under its own operation`);
+  }
+  assert.match(soft, /op-target normal/);
+  assert.ok(!soft.includes("+35%"), "a soft body charges list price");
+
+  const hard = ui.renderInstitutionsRail({ lab: { alert: 75, hitDay: null } }, "actions");
+  assert.match(hard, /op-target hardened/);
+  assert.ok(hard.includes("+35%"), "a hardened body prints the surcharge before the refusal does");
+  assert.match(hard, /op-alert">75</, "and the alert behind it");
+});
+
+test("the difficulty row keeps the disease's words and carries the world's own", () => {
+  // The pathogen's copy is the contract the cure blurb must not replace: it describes the disease's
+  // clock, which is exactly what the world's chair does not feel.
+  assert.equal(DIFFICULTIES.casual.blurb, "Cure research runs 30% slower.");
+  assert.equal(DIFFICULTIES.normal.blurb, "The intended outbreak.");
+  assert.ok(DIFFICULTIES.brutal.blurb.includes("73% faster"), "brutal still describes the disease's clock");
+  for (const id of ["casual", "normal", "brutal"]) {
+    const { blurb, cureBlurb } = DIFFICULTIES[id];
+    assert.ok(cureBlurb.length > 0, `${id} describes the chair the world sits in`);
+    assert.notEqual(cureBlurb, blurb, `${id} does not reuse the disease's line for the world`);
+    assert.ok(!/cure research runs/i.test(cureBlurb), `${id} does not sell the response with the disease's clock`);
+  }
+});

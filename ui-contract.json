@@ -1,0 +1,563 @@
+{
+  "version": 1,
+  "viewport": { "width": 1440, "height": 900 },
+  "palette": {
+    "--bg": "#101317",
+    "--panel": "#171c22",
+    "--panel-2": "#1e242c",
+    "--dna": "#e08244",
+    "--holo": "#4b96e6",
+    "--cure": "#3b82f6"
+  },
+  "global": [
+    {
+      "id": "root.mount",
+      "kind": "exists",
+      "selector": "#root",
+      "label": "the app root is mounted",
+      "file": "src/main.tsx",
+      "fix": "render <App /> into #root"
+    },
+    {
+      "id": "root.fill",
+      "kind": "fillViewport",
+      "selector": "#root",
+      "label": "the app fills the viewport",
+      "file": "src/styles.css",
+      "fix": "html, body, #root { height: 100%; margin: 0; }"
+    },
+    {
+      "id": "page.overflow",
+      "kind": "noOverflow",
+      "label": "the page has no horizontal or vertical overflow",
+      "file": "src/styles.css",
+      "fix": "give the overflowing box min-width: 0 / min-height: 0, or clip it with overflow: hidden"
+    },
+    {
+      "id": "theme.palette",
+      "kind": "palette",
+      "label": "the frozen palette is exact",
+      "file": "src/styles.css",
+      "fix": ":root { --bg: #101317; --panel: #171c22; --panel-2: #1e242c; --dna: #e08244; --holo: #4b96e6; --cure: #3b82f6; }"
+    }
+  ],
+  "screens": {
+    "start": {
+      "label": "Start",
+      "path": "/",
+      "wait": ".start .setup-panel",
+      "checks": [
+        {
+          "id": "start.mount",
+          "kind": "exists",
+          "selector": ".start",
+          "label": "the setup screen is up",
+          "file": "src/components/StartScreen.tsx",
+          "fix": "render <StartScreen /> when no run is active"
+        },
+        {
+          "id": "start.panel",
+          "kind": "minWidth",
+          "selector": ".setup-panel",
+          "min": 360,
+          "label": "the setup plate keeps room for its fields",
+          "file": "src/styles.css",
+          "fix": ".setup-panel { min-width: 360px; }",
+          "apply": {
+            "selector": ".setup-panel",
+            "declarations": [{ "property": "min-width", "value": "360px" }]
+          }
+        },
+        {
+          "id": "start.title",
+          "kind": "minFontSize",
+          "selector": ".start-title",
+          "min": 20,
+          "label": "the title is the screen's first read",
+          "file": "src/styles.css",
+          "fix": ".start-title { font-size: 34px; }"
+        },
+        {
+          "id": "start.map",
+          "kind": "exists",
+          "selector": ".setup-map .map-svg",
+          "label": "the origin map is drawn",
+          "file": "src/components/StartScreen.tsx",
+          "fix": "render <MapView mode=\"setup\" /> inside .setup-map"
+        },
+        {
+          "id": "start.origin",
+          "kind": "text",
+          "selector": ".origin-hint",
+          "pattern": "\\S",
+          "label": "the map says what a click will pick",
+          "file": "src/components/StartScreen.tsx",
+          "fix": "print the origin hint under the setup map"
+        },
+        {
+          "id": "start.begin",
+          "kind": "minHeight",
+          "selector": ".setup-actions .begin-btn",
+          "min": 36,
+          "label": "the primary action is a full-size button",
+          "file": "src/styles.css",
+          "fix": ".begin-btn { min-height: 36px; }"
+        },
+        {
+          "id": "start.genes",
+          "kind": "count",
+          "selector": ".gene-grid .gene",
+          "min": 6,
+          "label": "the gene bench renders its cards",
+          "file": "src/components/StartScreen.tsx",
+          "fix": "render every gene from GENE_ORDER"
+        }
+      ]
+    },
+    "world-pathogen": {
+      "label": "World · Pathogen",
+      "path": "/?seed=7&day=90&origin=usa&pathogen=virus&difficulty=normal",
+      "wait": ".game .sidebar .side-tabs",
+      "waitOpen": ".theatre .theatre-chrome",
+      "checks": [
+        {
+          "id": "world.canvas",
+          "kind": "exists",
+          "selector": ".map-svg",
+          "label": "the map surface is drawn",
+          "file": "src/components/MapView.tsx",
+          "fix": "render <MapView /> inside .map-area"
+        },
+        {
+          "id": "world.regions",
+          "kind": "count",
+          "selector": ".region-hit",
+          "min": 25,
+          "label": "every region has a focusable hit target",
+          "file": "src/components/MapView.tsx",
+          "fix": "render one keyboard/accessibility hit target per region"
+        },
+        {
+          "id": "world.mapFill",
+          "kind": "fillsParent",
+          "selector": ".map-area",
+          "parent": ".stage",
+          "parentOpen": ".theatre",
+          "tolerance": 1,
+          "label": "the map fills the left surface to the bottom edge",
+          "file": "src/styles.css",
+          "fix": ".game:not(.game-open) .map-area { margin-bottom: 0; }",
+          "apply": {
+            "selector": ".game:not(.game-open) .map-area",
+            "declarations": [{ "property": "margin-bottom", "value": "0" }]
+          }
+        },
+        {
+          "id": "world.row",
+          "kind": "rowFill",
+          "skipIn": "open",
+          "skipReason": "the theatre is full-bleed: it has no rail to share the stage with",
+          "selector": ".map-area",
+          "other": ".sidebar",
+          "parent": ".stage",
+          "tolerance": 1,
+          "label": "the map and the rail share the stage without a gap",
+          "file": "src/styles.css",
+          "fix": ".stage { display: flex; } .map-area { flex: 1; min-width: 0; } .sidebar { flex: 0 0 396px; }"
+        },
+        {
+          "id": "world.sidebar",
+          "kind": "minWidth",
+          "skipIn": "open",
+          "skipReason": "the theatre has no rail: the map takes the whole composition and the readouts float over it",
+          "selector": ".sidebar",
+          "min": 300,
+          "label": "the orders keep their column",
+          "file": "src/styles.css",
+          "fix": ".sidebar { width: 396px; }"
+        },
+        {
+          "id": "world.noTicker",
+          "kind": "absent",
+          "selector": ".ticker",
+          "label": "no ticker strip holds the bottom of the world",
+          "file": "src/App.tsx",
+          "fix": "remove <NewsTicker news={st.news} archive={st.scenario === \"fakenews\"} /> from the classic shell"
+        },
+        {
+          "id": "world.legend",
+          "kind": "dockedLegend",
+          "selector": ".map-legend",
+          "map": ".map-svg",
+          "label": "the legend is docked, not floating over the map",
+          "file": "src/App.tsx",
+          "fix": "keep the legend out of .map-area, or reserve its column with --card-column"
+        },
+        {
+          "id": "world.satellite",
+          "kind": "exists",
+          "selector": ".map-satellite",
+          "label": "the satellite/terrain base map is drawn",
+          "file": "src/components/MapView.tsx",
+          "fix": "mount the MapLibre canvas as .map-satellite inside .map-svg"
+        },
+        {
+          "id": "world.actionCards",
+          "kind": "actionCards",
+          "skipIn": "open",
+          "skipReason": "the theatre prints its levers in the chrome strip, not as rail cards",
+          "card": ".op-card",
+          "cta": ".opc-cta",
+          "min": 5,
+          "label": "every action card carries a visible call to action",
+          "file": "src/components/SidePanel.tsx",
+          "fix": "render one <article className=\"op-card\"> with a <button className=\"opc-cta\"> per operation"
+        },
+        {
+          "id": "world.summary.font",
+          "kind": "minFontSize",
+          "skipIn": "open",
+          "skipReason": "the world summary is docked in the classic rail; the theatre has no rail",
+          "selector": ".world-summary",
+          "min": 11,
+          "label": "the world summary reads at label size",
+          "file": "src/styles.css",
+          "fix": ".world-summary { font-size: 11px; }",
+          "apply": {
+            "selector": ".world-summary",
+            "declarations": [{ "property": "font-size", "value": "11px" }]
+          }
+        },
+        {
+          "id": "world.labels",
+          "kind": "minTextSize",
+          "selectors": [
+            ".hud-label",
+            ".hud-strain-meta",
+            ".side-tab",
+            ".ls-title",
+            ".ls-traits",
+            ".opc-badge",
+            ".opc-cost",
+            ".opc-title",
+            ".opc-desc",
+            ".opc-targetline",
+            ".opc-cta",
+            ".op-card .op-target",
+            ".world-summary",
+            ".world-summary *",
+            ".map-sys",
+            ".sys-txt",
+            ".paused-badge"
+          ],
+          "min": 11,
+          "label": "every label is at least 11px",
+          "file": "src/styles.css",
+          "fix": "raise the offending label rules to font-size: 11px"
+        }
+      ]
+    },
+    "world-cure": {
+      "label": "World · Cure",
+      "path": "/?seed=7&day=90&origin=usa&pathogen=virus&difficulty=normal&mode=cure",
+      "wait": ".game .sidebar .side-tabs",
+      "waitOpen": ".theatre .theatre-chrome",
+      "checks": [
+        {
+          "id": "world.canvas",
+          "kind": "exists",
+          "selector": ".map-svg",
+          "label": "the map surface is drawn",
+          "file": "src/components/MapView.tsx",
+          "fix": "render <MapView /> inside .map-area"
+        },
+        {
+          "id": "world.regions",
+          "kind": "count",
+          "selector": ".region-hit",
+          "min": 25,
+          "label": "every region has a focusable hit target",
+          "file": "src/components/MapView.tsx",
+          "fix": "render one keyboard/accessibility hit target per region"
+        },
+        {
+          "id": "world.mapFill",
+          "kind": "fillsParent",
+          "selector": ".map-area",
+          "parent": ".stage",
+          "parentOpen": ".theatre",
+          "tolerance": 1,
+          "label": "the map fills the left surface to the bottom edge",
+          "file": "src/styles.css",
+          "fix": ".game:not(.game-open) .map-area { margin-bottom: 0; }",
+          "apply": {
+            "selector": ".game:not(.game-open) .map-area",
+            "declarations": [{ "property": "margin-bottom", "value": "0" }]
+          }
+        },
+        {
+          "id": "world.row",
+          "kind": "rowFill",
+          "skipIn": "open",
+          "skipReason": "the theatre is full-bleed: it has no rail to share the stage with",
+          "selector": ".map-area",
+          "other": ".sidebar",
+          "parent": ".stage",
+          "tolerance": 1,
+          "label": "the map and the rail share the stage without a gap",
+          "file": "src/styles.css",
+          "fix": ".stage { display: flex; } .map-area { flex: 1; min-width: 0; } .sidebar { flex: 0 0 396px; }"
+        },
+        {
+          "id": "world.sidebar",
+          "kind": "minWidth",
+          "skipIn": "open",
+          "skipReason": "the theatre has no rail: the map takes the whole composition and the readouts float over it",
+          "selector": ".sidebar",
+          "min": 300,
+          "label": "the orders keep their column",
+          "file": "src/styles.css",
+          "fix": ".sidebar { width: 396px; }"
+        },
+        {
+          "id": "world.noTicker",
+          "kind": "absent",
+          "selector": ".ticker",
+          "label": "no ticker strip holds the bottom of the world",
+          "file": "src/App.tsx",
+          "fix": "remove <NewsTicker news={st.news} archive={st.scenario === \"fakenews\"} /> from the classic shell"
+        },
+        {
+          "id": "world.legend",
+          "kind": "dockedLegend",
+          "selector": ".map-legend",
+          "map": ".map-svg",
+          "label": "the legend is docked, not floating over the map",
+          "file": "src/App.tsx",
+          "fix": "keep the legend out of .map-area, or reserve its column with --card-column"
+        },
+        {
+          "id": "world.satellite",
+          "kind": "exists",
+          "selector": ".map-satellite",
+          "label": "the satellite/terrain base map is drawn",
+          "file": "src/components/MapView.tsx",
+          "fix": "mount the MapLibre canvas as .map-satellite inside .map-svg"
+        },
+        {
+          "id": "world.actionCards",
+          "kind": "actionCards",
+          "skipIn": "open",
+          "skipReason": "the theatre prints its levers in the chrome strip, not as rail cards",
+          "card": ".op-card",
+          "cta": ".opc-cta",
+          "min": 3,
+          "label": "every action card carries a visible call to action",
+          "file": "src/components/SidePanel.tsx",
+          "fix": "render one <article className=\"op-card\"> with a <button className=\"opc-cta\"> per response lever"
+        },
+        {
+          "id": "world.summary.font",
+          "kind": "minFontSize",
+          "skipIn": "open",
+          "skipReason": "the world summary is docked in the classic rail; the theatre has no rail",
+          "selector": ".world-summary",
+          "min": 11,
+          "label": "the world summary reads at label size",
+          "file": "src/styles.css",
+          "fix": ".world-summary { font-size: 11px; }",
+          "apply": {
+            "selector": ".world-summary",
+            "declarations": [{ "property": "font-size", "value": "11px" }]
+          }
+        },
+        {
+          "id": "world.labels",
+          "kind": "minTextSize",
+          "selectors": [
+            ".hud-label",
+            ".hud-strain-meta",
+            ".side-tab",
+            ".ls-title",
+            ".ls-traits",
+            ".opc-badge",
+            ".opc-cost",
+            ".opc-title",
+            ".opc-desc",
+            ".opc-targetline",
+            ".opc-cta",
+            ".op-card .op-target",
+            ".world-summary",
+            ".world-summary *",
+            ".map-sys",
+            ".sys-txt",
+            ".paused-badge"
+          ],
+          "min": 11,
+          "label": "every label is at least 11px",
+          "file": "src/styles.css",
+          "fix": "raise the offending label rules to font-size: 11px"
+        }
+      ]
+    },
+    "lab": {
+      "label": "Laboratory",
+      "path": "/?seed=7&day=90&origin=usa&pathogen=virus&difficulty=normal#lab",
+      "wait": ".lab-screen .lat-dossier",
+      "checks": [
+        {
+          "id": "lab.header",
+          "kind": "minHeight",
+          "selector": ".lab-header",
+          "min": 48,
+          "label": "the instrument header is a full bar",
+          "file": "src/styles.css",
+          "fix": ".lab-header { height: 52px; }"
+        },
+        {
+          "id": "lab.tree.width",
+          "kind": "minWidth",
+          "selector": ".lat-tree",
+          "min": 820,
+          "label": "the tree fans out across the canvas",
+          "file": "src/styles.css",
+          "fix": ".lat-stage .lat-tree { min-width: 860px; }",
+          "apply": {
+            "selector": ".lat-stage .lat-tree",
+            "declarations": [{ "property": "min-width", "value": "860px" }]
+          }
+        },
+        {
+          "id": "lab.hex.grid",
+          "kind": "hexGrid",
+          "selector": ".lat-tree .hex",
+          "minSpacing": 32,
+          "maxOverlaps": 0,
+          "label": "the hexes are a clean grid with at least 32px of air",
+          "file": "src/game/lattice.ts",
+          "fix": "keep TREE_GAP_X >= 48 and TREE_GAP_Y >= 32; never let hex boxes overlap"
+        },
+        {
+          "id": "lab.dossier.width",
+          "kind": "exactWidth",
+          "selector": ".lat-dossier",
+          "value": 280,
+          "tolerance": 1,
+          "label": "the assay dossier keeps its 280px column",
+          "file": "src/styles.css",
+          "fix": ".lab-body { grid-template-columns: 240px minmax(0, 1fr) 282px; } — the track pays both 1px edges, the card inside is 280"
+        },
+        {
+          "id": "lab.stage",
+          "kind": "minWidth",
+          "selector": ".lat-stage",
+          "min": 380,
+          "label": "the lattice keeps room beside the dossier",
+          "file": "src/styles.css",
+          "fix": ".lab-columns { grid-template-columns: minmax(0, 1fr) 360px; }"
+        },
+        {
+          "id": "lab.cta",
+          "kind": "cta",
+          "selector": ".lat-dossier .dossier-cta",
+          "pattern": "^EVOLVE",
+          "enabled": true,
+          "minHeight": 36,
+          "label": "the default trait has an active EVOLVE button",
+          "file": "src/components/GenomeLattice.tsx",
+          "fix": "select an affordable unowned trait by default, so .dossier-cta reads EVOLVE and is not disabled"
+        },
+        {
+          "id": "lab.prereq",
+          "kind": "text",
+          "selector": ".lat-dossier .dossier-req",
+          "pattern": "PREREQUISITES",
+          "label": "the dossier names its prerequisites",
+          "file": "src/components/GenomeLattice.tsx",
+          "fix": "print PREREQUISITES: in .dossier-req"
+        },
+        {
+          "id": "lab.prereq.pills",
+          "kind": "pills",
+          "selector": ".lat-dossier .dossier-req .req-rows li, .lat-dossier .dossier-req .req-none",
+          "minRadius": 8,
+          "minPadding": 4,
+          "minFontSize": 11,
+          "label": "prerequisites are tight pills",
+          "file": "src/styles.css",
+          "fix": ".dossier-req .req-rows li, .dossier-req .req-none { display: inline-flex; padding: 4px 9px; border: 1px solid #2a323d; border-radius: 999px; font-size: 11px; }"
+        },
+        {
+          "id": "lab.footer",
+          "kind": "labFooter",
+          "selector": ".lab-footer",
+          "value": 30,
+          "tolerance": 1,
+          "label": "the 30px status bar sits on the bottom edge",
+          "file": "src/styles.css",
+          "fix": ".lab-footer { height: 30px; } on the last grid row"
+        }
+      ]
+    },
+    "end": {
+      "label": "EndScreen",
+      "path": "/?seed=7&day=8000&origin=usa&pathogen=virus&difficulty=brutal",
+      "wait": ".end-screen .end-card",
+      "checks": [
+        {
+          "id": "end.cover",
+          "kind": "fillViewport",
+          "selector": ".end-screen",
+          "label": "the result card covers the screen",
+          "file": "src/styles.css",
+          "fix": ".end-screen { position: fixed; inset: 0; }"
+        },
+        {
+          "id": "end.card",
+          "kind": "minWidth",
+          "selector": ".end-card",
+          "min": 420,
+          "label": "the card is readable and inside the window",
+          "file": "src/styles.css",
+          "fix": ".end-card { width: min(880px, calc(100vw - 48px)); }"
+        },
+        {
+          "id": "end.title",
+          "kind": "minFontSize",
+          "selector": ".end-title",
+          "min": 20,
+          "label": "the result is the card's headline",
+          "file": "src/styles.css",
+          "fix": ".end-title { font-size: 34px; }"
+        },
+        {
+          "id": "end.stats",
+          "kind": "count",
+          "selector": ".end-stats > div",
+          "min": 4,
+          "label": "the run's figures are all present",
+          "file": "src/components/EndScreen.tsx",
+          "fix": "render all six .end-stats cells"
+        },
+        {
+          "id": "end.actions",
+          "kind": "count",
+          "selector": ".end-actions button",
+          "min": 1,
+          "label": "the result offers its actions",
+          "file": "src/components/EndScreen.tsx",
+          "fix": "render the replay/share/challenge buttons"
+        },
+        {
+          "id": "end.restart",
+          "kind": "minHeight",
+          "selector": ".end-restart",
+          "min": 36,
+          "label": "the primary restart is a full-size button",
+          "file": "src/styles.css",
+          "fix": ".end-restart { min-height: 36px; }"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "skills": {
+    "evaluating-gameplay-balance": {
+      "source": "abagames/agentic-gamedev-skills",
+      "commit": "4ed8d751d08b5c1be14ccca02ce0b9a9bea60593",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/evaluating-gameplay-balance/SKILL.md",
+      "computedHash": "c47eb274032f5f3a3a5c4f90c63ea42e008ca61f160676fc842fd010f3e14071"
+    },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "commit": "b49177d32788f2dc585c42831d845dacf1ebed2c",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "08bd5bf141cb507f46bd8347890cd985865606f15adf88295ed3a73bc9ad5d96"
+    }
+  }
+}

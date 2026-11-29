@@ -1,0 +1,173 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SidePanel } from "../src/components/SidePanel";
+import type { RailSection } from "../src/components/SidePanel";
+import { StartScreen } from "../src/components/StartScreen";
+import { TheatreChrome } from "../src/components/TheatreChrome";
+import { startGame, stepDay, totals } from "../src/game/sim";
+import type { GameState } from "../src/game/types";
+
+/**
+ * The two screens the cure mode touched, mounted as real React: the rail in both chairs, and the
+ * setup screen with its side choice. A panel that only exists inside a conditional branch has to
+ * actually render to pass, which is the point of rendering the component instead of grepping it.
+ *
+ * The rail is three tabs now, so each room is rendered on its own: `initialTab` is the same prop the
+ * app ships, which keeps the suite reading the real component rather than a test-only branch.
+ * `renderDefaultRail` is the other half of that: it passes no room at all, so the component's own
+ * default (actions, or the picked country's dossier) is what renders.
+ */
+
+function run(mode: "pathogen" | "cure"): GameState {
+  const st = startGame({
+    diseaseName: "HARNESS",
+    pathogen: "virus",
+    difficulty: "normal",
+    origin: "usa",
+    seed: 11,
+    mode,
+  });
+  for (let i = 0; i < 8; i++) stepDay(st);
+  // Both purses are filled so the buttons are live: this covers what the panel prints, not what the
+  // levers cost.
+  st.credits = 20;
+  st.budget = 40;
+  return st;
+}
+
+const noop = () => {};
+
+function rail(
+  st: GameState,
+  tab: RailSection = "status",
+  pickedRegion: string | null = "usa",
+): string {
+  return renderToStaticMarkup(
+    createElement(SidePanel, {
+      st,
+      onBuy: noop,
+      onSell: noop,
+      onSpore: noop,
+      onOperation: noop,
+      onCure: noop,
+      onOpenLab: noop,
+      variant: "rail",
+      pickedRegion,
+      initialTab: tab,
+    }),
+  );
+}
+
+export const renderCureRail = (tab: RailSection = "status") => rail(run("cure"), tab);
+export const renderPathogenRail = (tab: RailSection = "status") => rail(run("pathogen"), tab);
+
+/**
+ * The rail with the three institutions driven to a given state. The rail derives the stance from the
+ * alert and the day a body was last hit, so the harness sets those two and lets the component do the
+ * reading — nothing here re-implements the rule the simulation owns.
+ */
+export const renderInstitutionsRail = (
+  patch: Partial<
+    Record<
+      "lab" | "regulator" | "media",
+      { alert: number; hitDay: number | null; hack?: number; bribe?: number; trial?: number }
+    >
+  >,
+  tab: RailSection = "status",
+): string => {
+  const st = run("pathogen");
+  for (const [id, next] of Object.entries(patch) as [
+    "lab" | "regulator" | "media",
+    { alert: number; hitDay: number | null; hack?: number; bribe?: number; trial?: number },
+  ][]) {
+    st.institutions[id].alert = next.alert;
+    st.institutions[id].hitDay = next.hitDay;
+    // The reading under the bar is read from the run's own record of the last operation, so the
+    // harness sets that record and lets the component do the reading.
+    if (next.hack !== undefined) st.ops.hack = next.hack;
+    if (next.bribe !== undefined) st.ops.bribe = next.bribe;
+    if (next.trial !== undefined) st.ops.trial = next.trial;
+  }
+  return rail(st, tab);
+};
+
+/** The rail the way the app mounts it: no room named, so its own default decides. */
+function railDefault(st: GameState, pickedRegion: string | null): string {
+  return renderToStaticMarkup(
+    createElement(SidePanel, {
+      st,
+      onBuy: noop,
+      onSell: noop,
+      onSpore: noop,
+      onOperation: noop,
+      onCure: noop,
+      variant: "rail",
+      pickedRegion,
+    }),
+  );
+}
+
+export const renderDefaultRail = (
+  mode: "pathogen" | "cure" = "pathogen",
+  pickedRegion: string | null = null,
+) => railDefault(run(mode), pickedRegion);
+
+/**
+ * The laboratory page. The fourth tab is part of its tab bar, so rendering the page is enough to
+ * hold the pathogen-specific label and its one-sentence explanation to the component, without
+ * adding a test-only "open the special room" prop.
+ */
+export const renderLabTab = (pathogen: "virus" | "bacteria" | "fungus"): string => {
+  const st = startGame({
+    diseaseName: "HARNESS",
+    pathogen,
+    difficulty: "normal",
+    origin: "usa",
+    seed: 11,
+    mode: "pathogen",
+  });
+  st.dna = 100;
+  return renderToStaticMarkup(
+    createElement(SidePanel, {
+      st,
+      onBuy: noop,
+      onSell: noop,
+      onSpore: noop,
+      onOperation: noop,
+      onCure: noop,
+      onOpenLab: noop,
+      onUnique: () => null,
+      variant: "lab",
+    }),
+  );
+};
+/** The region room with nothing picked: the rail's own empty state. */
+export const renderEmptyRegionRail = (mode: "pathogen" | "cure" = "pathogen") =>
+  rail(run(mode), "region", null);
+
+/**
+ * The open layout's chrome. It has no rail, so the world's levers have to exist here as a strip of
+ * their own; the pathogen's chair passes no `onCure` and must render exactly as before.
+ */
+function chrome(st: GameState, picked: string | null, onCure?: () => void): string {
+  return renderToStaticMarkup(
+    createElement(TheatreChrome, {
+      st,
+      totals: totals(st),
+      alertAvg: 40,
+      threat: "LOW",
+      speed: 1,
+      onSpeed: noop,
+      onOpenLab: onCure ? undefined : noop,
+      onCure,
+      pickedRegion: picked,
+    }),
+  );
+}
+
+export const renderCureTheatre = (picked: string | null = "usa") => chrome(run("cure"), picked, noop);
+export const renderPathogenTheatre = () => chrome(run("pathogen"), "usa");
+
+export function renderStart(): string {
+  return renderToStaticMarkup(createElement(StartScreen, { onStart: noop }));
+}
