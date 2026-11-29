@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/start.webp" alt="Start screen: the pathogen chair, a pathogen and an origin country" width="32%"></a>
-  <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/spread.webp" alt="Loop: the outbreak spreading across the map from day 40 to day 61" width="32%"></a>
+  <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/spread.webp" alt="Loop: the outbreak spreading worldwide from day 5 to day 90" width="32%"></a>
   <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/map.webp" alt="The world map mid-outbreak, with the laboratory in the sidebar" width="32%"></a>
 </p>
 
