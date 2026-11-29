@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "pandemic-evolved-honeypot",
+  "main": "src/index.mjs",
+  // Workers Free allows cron triggers down to one field-minute, five per account, no card.
+  "compatibility_date": "2026-11-28",
+  "triggers": {
+    "crons": ["* * * * *"],
+  },
+  "vars": {
+    // The trap channel in 🌍 THE OUTBREAK and the guild both other sweeps already use.
+    "HONEYPOT_CHANNEL_ID": "1576679502078287923",
+    "HONEYPOT_GUILD_ID": "1576645162602340522",
+  },
+  "observability": {
+    "enabled": true,
+  },
+}
