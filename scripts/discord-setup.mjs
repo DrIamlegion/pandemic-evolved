@@ -5,7 +5,7 @@
  * Discord has no endpoint for creating a guild, so the server itself is made by hand once; this
  * takes over the part that can be built: categories, text/forum/voice channels with their topics,
  * slowmode and forum tags, the role set with colours and permissions, the channel overwrites, the
- * `#start-here` copy, the welcome screen and a never-expiring invite.
+ * `#start-here` copy, the welcome screen, the server icon and a never-expiring invite.
  *
  * It is idempotent and it never deletes: roles, categories and channels are found by name and
  * patched, a channel the bot has already posted in is left alone, and an existing invite is
@@ -20,14 +20,17 @@
  * in the blueprint.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const API = "https://discord.com/api/v10";
 const DRY_RUN = process.argv.includes("--dry-run");
-const BP = JSON.parse(readFileSync(join(ROOT, "discord", "server.json"), "utf8"));
+// The blueprint's own directory: its assets (the icon) are named relative to server.json, so the
+// plan carries no paths that depend on where the script is run from.
+const BLUEPRINT_DIR = join(ROOT, "discord");
+const BP = JSON.parse(readFileSync(join(BLUEPRINT_DIR, "server.json"), "utf8"));
 
 /** Discord's permission bits, named so the blueprint reads like the server settings screen. */
 const PERMISSIONS = {
@@ -131,6 +134,12 @@ function validate() {
     }
   }
   if (BP.invite && !channelNames.has(BP.invite.channel)) problems.push(`invite targets unknown channel ${BP.invite.channel}`);
+  for (const webhook of BP.webhooks ?? []) {
+    if (!channelNames.has(webhook.channel)) problems.push(`webhook "${webhook.name}": unknown channel ${webhook.channel}`);
+  }
+  if (BP.icon && !existsSync(join(BLUEPRINT_DIR, BP.icon))) {
+    problems.push(`icon ${BP.icon}: no such file beside server.json`);
+  }
   if (BP.onboarding) {
     const prompts = BP.onboarding.prompts ?? [];
     if (prompts.length < 1 || prompts.length > 7) problems.push("onboarding: Discord takes 1–7 prompts");
@@ -163,6 +172,7 @@ function validate() {
 
 function printPlan() {
   console.log(`Server: ${BP.guild ?? "(from DISCORD_GUILD_ID)"}`);
+  if (BP.icon) console.log(`Icon:   ${BP.icon}`);
   console.log(`Roles:  ${(BP.roles ?? []).map((role) => role.name).join(", ")}`);
   for (const category of BP.categories ?? []) {
     console.log(`\n${category.name}`);
@@ -184,6 +194,9 @@ function printPlan() {
     for (const prompt of BP.onboarding.prompts ?? []) {
       console.log(`  ${prompt.required ? "*" : " "} ${prompt.title} → ${prompt.options.map((option) => option.title).join(" / ")}`);
     }
+  }
+  for (const webhook of BP.webhooks ?? []) {
+    console.log(`Webhook "${webhook.name}" in #${webhook.channel}: url opgeslagen in .env.local als DISCORD_GITHUB_WEBHOOK_URL`);
   }
   console.log(`\nInvite: #${BP.invite?.channel ?? "-"} (never expires)`);
   console.log("Dry run: nothing was sent.");
@@ -225,6 +238,19 @@ async function api(method, path, body) {
     return response.status === 204 ? null : response.json();
   }
   throw new Error(`${method} ${path} → rate limited four times`);
+}
+
+/**
+ * Discord takes the guild icon inline as a data URI, so the file in the blueprint is read and sent
+ * with the rest of the plan. Only the two formats Discord accepts are allowed, and the size error
+ * names the file rather than dumping a base64 payload into the terminal.
+ */
+function iconDataUri(file) {
+  const mime = /\.png$/i.test(file) ? "image/png" : /\.jpe?g$/i.test(file) ? "image/jpeg" : null;
+  if (!mime) throw new Error(`icon ${file}: Discord accepts .png or .jpg only`);
+  const bytes = readFileSync(join(BLUEPRINT_DIR, file));
+  if (bytes.byteLength > 10 * 1024 * 1024) throw new Error(`icon ${file}: over Discord's 10 MB ceiling`);
+  return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 
 const failures = [];
@@ -290,6 +316,27 @@ function onboardingPayload(channels, roleIds, existing) {
   };
 }
 
+/** Writes a generated secret to `.env.local` without ever echoing it to the terminal. */
+function storeEnvValue(key, value) {
+  const path = join(ROOT, ".env.local");
+  const lines = existsSync(path) ? readFileSync(path, "utf8").split(/\r?\n/) : [];
+  const kept = lines.filter((line) => !line.startsWith(`${key}=`));
+  while (kept.length > 0 && kept[kept.length - 1] === "") kept.pop();
+  kept.push(`${key}=${value}`);
+  writeFileSync(path, `${kept.join("\n")}\n`);
+}
+
+/** Webhook tokens live in the URL, so failures report the route and the status only. */
+async function webhookCall(method, id, token, suffix, body) {
+  const response = await fetch(`${API}/webhooks/${id}/${token}${suffix}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`webhook ${method} → ${response.status}`);
+  return response.status === 204 ? null : response.json();
+}
+
 async function main() {
   const problems = validate();
   if (problems.length > 0) {
@@ -328,6 +375,13 @@ async function main() {
   const guildId = guild.id;
   const me = await api("GET", "/users/@me");
   console.log(`Building "${guild.name}" (${guildId}) as ${me.username}.`);
+
+  if (BP.icon) {
+    await step(`icon (${BP.icon})`, async () => {
+      await api("PATCH", `/guilds/${guildId}`, { icon: iconDataUri(BP.icon) });
+      return "uploaded";
+    });
+  }
 
   const roles = await api("GET", `/guilds/${guildId}/roles`);
   const everyoneRole = roles.find((role) => role.id === guildId);
@@ -435,6 +489,23 @@ async function main() {
     });
   }
 
+  for (const def of BP.webhooks ?? []) {
+    await step(`webhook "${def.name}" in #${def.channel}`, async () => {
+      const channel = channels.find((entry) => entry.name === def.channel);
+      if (!channel) throw new Error("channel not found");
+      const hooks = await api("GET", `/channels/${channel.id}/webhooks`);
+      // A webhook made by another app has no visible token; only ours can be read back and used.
+      const usable = hooks.find((hook) => hook.name === def.name && hook.token);
+      const hook = usable ?? (await api("POST", `/channels/${channel.id}/webhooks`, { name: def.name }));
+      const url = `https://discord.com/api/webhooks/${hook.id}/${hook.token}`;
+      storeEnvValue("DISCORD_GITHUB_WEBHOOK_URL", url);
+      // Prove the URL can post, then remove the probe so the channel stays clean.
+      const probe = await webhookCall("POST", hook.id, hook.token, "?wait=true", { content: "GitHub-koppeling getest." });
+      if (probe?.id) await webhookCall("DELETE", hook.id, hook.token, `/messages/${probe.id}`);
+      return "url in .env.local, testbericht geplaatst en verwijderd";
+    });
+  }
+
   if (BP.invite) {
     await step("invite", async () => {
       const channel = channels.find((entry) => entry.name === BP.invite.channel);
@@ -461,7 +532,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  console.log("\nDone. The only thing the API cannot set is the server icon: Server Settings → Overview → upload one.");
+  console.log("\nDone. Every part of the blueprint is on the server.");
 }
 
 main().catch((error) => {
