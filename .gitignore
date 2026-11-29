@@ -11,6 +11,7 @@ dist
 .balance/
 .dev.log
 .dev.pid
+.honeypot-state.json
 .media-source/
 .map-cache/
 .map-studio/
