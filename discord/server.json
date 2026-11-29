@@ -1,6 +1,15 @@
 {
   "guild": "Pandemic: Evolved",
   "icon": "icon.png",
+  "guildSettings": { "defaultMessageNotifications": "onlyMentions" },
+  "emojis": [
+    { "name": "pathogen", "file": "emoji/pathogen.png" },
+    { "name": "cure", "file": "emoji/cure.png" },
+    { "name": "dna", "file": "emoji/dna.png" },
+    { "name": "seed", "file": "emoji/seed.png" },
+    { "name": "outbreak", "file": "emoji/outbreak.png" },
+    { "name": "lab", "file": "emoji/lab.png" }
+  ],
   "everyone": {
     "allow": [
       "VIEW_CHANNEL",
@@ -43,16 +52,26 @@
   ],
   "categories": [
     {
-      "name": "WELCOME",
+      "name": "👋 WELCOME",
+      "previous": ["WELCOME"],
       "channels": [
         {
-          "name": "start-here",
+          "name": "📌-start-here",
+          "previous": ["start-here"],
           "type": "text",
           "topic": "Rules, links and how the two chairs work. Read this first.",
           "overwrites": [{ "role": "@everyone", "deny": ["SEND_MESSAGES"] }, { "role": "Moderator", "allow": ["SEND_MESSAGES"] }]
         },
         {
-          "name": "announcements",
+          "name": "📖-how-to-play",
+          "previous": ["how-to-play"],
+          "type": "text",
+          "topic": "The two chairs, the controls and the lab — the short version.",
+          "overwrites": [{ "role": "@everyone", "deny": ["SEND_MESSAGES"] }, { "role": "Moderator", "allow": ["SEND_MESSAGES"] }]
+        },
+        {
+          "name": "📣-announcements",
+          "previous": ["announcements"],
           "type": "announcement",
           "topic": "New builds, patch notes and spotlight runs.",
           "overwrites": [
@@ -63,51 +82,84 @@
       ]
     },
     {
-      "name": "THE OUTBREAK",
+      "name": "🌍 THE OUTBREAK",
+      "previous": ["THE OUTBREAK"],
       "channels": [
-        { "name": "general", "type": "text", "topic": "One outbreak, two chairs. Talk about the run you are in." },
         {
-          "name": "seeds-and-runs",
+          "name": "💬-general",
+          "previous": ["general"],
+          "type": "text",
+          "topic": "One outbreak, two chairs. Talk about the run you are in."
+        },
+        {
+          "name": "🧬-seeds-and-runs",
+          "previous": ["seeds-and-runs"],
           "type": "forum",
           "topic": "Share a seed and the link that replays it. One thread per run.",
           "tags": ["Win", "Loss", "Cure held", "Bug", "Challenge"]
         },
         {
-          "name": "daily-seed",
+          "name": "📅-daily-seed",
+          "previous": ["daily-seed"],
           "type": "text",
           "topic": "Today's seed and the challenge thread.",
           "overwrites": [{ "role": "@everyone", "deny": ["SEND_MESSAGES"] }, { "role": "Moderator", "allow": ["SEND_MESSAGES"] }]
         },
-        { "name": "screenshots", "type": "text", "topic": "The map, the lab, the end card. One image per message." },
-        { "name": "help", "type": "text", "topic": "Stuck on the cure clock or the lab? Post seed, day and difficulty." },
         {
-          "name": "bugs-and-balance",
+          "name": "📸-screenshots",
+          "previous": ["screenshots"],
+          "type": "text",
+          "topic": "The map, the lab, the end card. One image per message."
+        },
+        {
+          "name": "🆘-help",
+          "previous": ["help"],
+          "type": "text",
+          "topic": "Stuck on the cure clock or the lab? Post seed, day and difficulty."
+        },
+        {
+          "name": "🐞-bugs-and-balance",
+          "previous": ["bugs-and-balance"],
           "type": "text",
           "topic": "Bugs and balance reports. Always include the ?seed=… link.",
           "slowmode": 30
         },
-        { "name": "feature-ideas", "type": "text", "topic": "What the next build should do. Upvote with reactions, not +1 posts." }
+        {
+          "name": "💡-feature-ideas",
+          "previous": ["feature-ideas"],
+          "type": "text",
+          "topic": "What the next build should do. Upvote with reactions, not +1 posts."
+        }
       ]
     },
     {
-      "name": "THE LAB",
-      "channels": [
-        { "name": "dev-log", "type": "text", "topic": "What changed and why, straight from the commit log." },
-        { "name": "off-topic", "type": "text", "topic": "Everything that is not an outbreak." },
-        { "name": "outbreak-lounge", "type": "voice" }
-      ]
-    },
-    {
-      "name": "STAFF",
+      "name": "🧪 THE LAB",
+      "previous": ["THE LAB"],
       "channels": [
         {
-          "name": "staff",
+          "name": "🛠️-dev-log",
+          "previous": ["dev-log"],
+          "type": "text",
+          "topic": "What changed and why, straight from the commit log."
+        },
+        { "name": "☕-off-topic", "previous": ["off-topic"], "type": "text", "topic": "Everything that is not an outbreak." },
+        { "name": "🎙️-outbreak-lounge", "previous": ["outbreak-lounge"], "type": "voice" }
+      ]
+    },
+    {
+      "name": "🛡️ STAFF",
+      "previous": ["STAFF"],
+      "channels": [
+        {
+          "name": "🛡️-staff",
+          "previous": ["staff"],
           "type": "text",
           "topic": "Planning, reports, who does what.",
           "overwrites": [{ "role": "@everyone", "deny": ["VIEW_CHANNEL"] }, { "role": "Moderator", "allow": ["VIEW_CHANNEL"] }]
         },
         {
-          "name": "mod-log",
+          "name": "🧾-mod-log",
+          "previous": ["mod-log"],
           "type": "text",
           "topic": "Warnings, timeouts, deleted messages.",
           "overwrites": [{ "role": "@everyone", "deny": ["VIEW_CHANNEL"] }, { "role": "Moderator", "allow": ["VIEW_CHANNEL"] }]
@@ -117,21 +169,26 @@
   ],
   "messages": [
     {
-      "channel": "start-here",
-      "content": "## Pandemic: Evolved\nTwo chairs, one outbreak. You are the strain, or you are the world response. Both chairs play the same outbreak and the same seed; the other side is simulated, not scripted.\n\n## How to share a run\nEvery run is a seed and a day. Paste the card exactly as the game copies it:\n`Seed #12345 · Virus · Brutal · Day 184`\nand the replay link that rebuilds that state, paused:\n`?seed=12345&day=184&origin=usa&pathogen=virus&difficulty=brutal`\nAdd `play=1` to the link to keep the run going instead of pausing it.\n\n## Reporting a bug\nSeed, day, origin, pathogen, difficulty, chair — what you expected, what happened, and a screenshot. The `?seed=` link is worth more than a paragraph: it puts a moderator in the same run you were in.\n\n## Balance\nThe simulation's constants are frozen behind measured sweeps, so \"make it easier\" is not a fix on its own. Bring a seed and a day count, and the discussion starts there.\n\n## Rules\n1. Be decent. No harassment, slurs, or piling on — in a game about killing a world, the people here are still people.\n2. English in public channels, so everyone can follow the run.\n3. Keep it in the right channel: bugs in #bugs-and-balance, screenshots in #screenshots, runs in #seeds-and-runs.\n4. Back a claim with a run. \"The cure clock is unfair\" without a seed, day and difficulty is a mood, not a report.\n5. No piracy, key resale, ads or unsolicited self-promotion. Ask a moderator before posting your own project.\n6. Spoilers for new content go behind a spoiler tag for the first week after a build.\n7. Do not impersonate staff or other players.\n8. A moderator's call is final in the moment; appeal it in a DM, not in the channel."
+      "channel": "📖-how-to-play",
+      "pin": true,
+      "content": "## How to play Pandemic: Evolved\nYou play both sides of the same outbreak, one chair at a time.\n\n**The pathogen** — you are the strain. DNA comes from infections and milestones; spend it in the lab to spread, mutate and outrun the cure. You win when the world collapses before the cure completes.\n**The world response** — you are the response. Fund labs, roll out doses and close borders. You win when the cure completes, or when the outbreak burns out on its own.\n\n### The loop\n1. Pick a chair, a pathogen and a seed on the start screen, or press **Continue** to resume your saved run.\n2. **Space** pauses, **1 / 2 / 3** set the speed, **0** pauses, **L** opens the laboratory, **M** mutes, **?** opens the field manual and **Esc** closes the top layer.\n3. Spend DNA on traits. Every trait you own raises the price of the next one, so a genome is a set of choices, not a shopping list.\n4. Watch the cure clock: it is the number the world is racing you to.\n\n### The laboratory\n- A trait you buy is grown, not granted: 3–7 days, one dish at a time, half the DNA back if you abandon it.\n- Only grown traits can form the eight genetic synergies.\n- A virus can spend DNA on clone cultures for straight infectivity.\n- Credits buy covert operations against the research consortium, the health regulator and the news network.\n\n### Sharing a run\nEvery run is a seed and a day: `Seed #12345 · Virus · Brutal · Day 184`, plus the replay link that rebuilds that state (`?seed=…&day=…&origin=…&pathogen=…&difficulty=…`). The same link always opens the same run, paused.\n\nPlay: https://driamlegion.github.io/pandemic-evolved/\n\nStill stuck? Ask in #🆘-help with your seed, day and difficulty."
+    },
+    {
+      "channel": "📌-start-here",
+      "content": "## Pandemic: Evolved\nTwo chairs, one outbreak. You are the strain, or you are the world response. Both chairs play the same outbreak and the same seed; the other side is simulated, not scripted.\n\n## How to share a run\nEvery run is a seed and a day. Paste the card exactly as the game copies it:\n`Seed #12345 · Virus · Brutal · Day 184`\nand the replay link that rebuilds that state, paused:\n`?seed=12345&day=184&origin=usa&pathogen=virus&difficulty=brutal`\nAdd `play=1` to the link to keep the run going instead of pausing it.\n\n## Reporting a bug\nSeed, day, origin, pathogen, difficulty, chair — what you expected, what happened, and a screenshot. The `?seed=` link is worth more than a paragraph: it puts a moderator in the same run you were in.\n\n## Balance\nThe simulation's constants are frozen behind measured sweeps, so \"make it easier\" is not a fix on its own. Bring a seed and a day count, and the discussion starts there.\n\n## Rules\n1. Be decent. No harassment, slurs, or piling on — in a game about killing a world, the people here are still people.\n2. English in public channels, so everyone can follow the run.\n3. Keep it in the right channel: bugs in #🐞-bugs-and-balance, screenshots in #📸-screenshots, runs in #🧬-seeds-and-runs.\n4. Back a claim with a run. \"The cure clock is unfair\" without a seed, day and difficulty is a mood, not a report.\n5. No piracy, key resale, ads or unsolicited self-promotion. Ask a moderator before posting your own project.\n6. Spoilers for new content go behind a spoiler tag for the first week after a build.\n7. Do not impersonate staff or other players.\n8. A moderator's call is final in the moment; appeal it in a DM, not in the channel."
     }
   ],
   "welcomeScreen": {
     "description": "Pick a chair, share a seed, argue about the cure clock.",
     "channels": [
-      { "channel": "start-here", "description": "Rules and how to share a run" },
-      { "channel": "general", "description": "Talk about the run you are in" },
-      { "channel": "seeds-and-runs", "description": "Post a seed and its replay link" }
+      { "channel": "📌-start-here", "description": "Rules and how to share a run" },
+      { "channel": "💬-general", "description": "Talk about the run you are in" },
+      { "channel": "🧬-seeds-and-runs", "description": "Post a seed and its replay link" }
     ]
   },
   "onboarding": {
     "mode": "default",
-    "defaultChannels": ["start-here", "general"],
+    "defaultChannels": ["📌-start-here", "💬-general"],
     "prompts": [
       {
         "title": "Which chair do you play?",
@@ -150,13 +207,43 @@
         "required": false,
         "inOnboarding": true,
         "options": [
-          { "title": "Play a run", "description": "Start with the rules and a run", "roles": ["Player"], "channels": ["start-here"] },
-          { "title": "Report a bug", "description": "Post the seed, day and what broke", "roles": ["Player"], "channels": ["bugs-and-balance"] },
-          { "title": "Follow development", "description": "Follow the build notes", "roles": ["Contributor"], "channels": ["dev-log"] }
+          { "title": "Play a run", "description": "Start with the rules and a run", "roles": ["Player"], "channels": ["📌-start-here"] },
+          {
+            "title": "Report a bug",
+            "description": "Post the seed, day and what broke",
+            "roles": ["Player"],
+            "channels": ["🐞-bugs-and-balance"]
+          },
+          {
+            "title": "Follow development",
+            "description": "Follow the build notes",
+            "roles": ["Contributor"],
+            "channels": ["🛠️-dev-log"]
+          }
         ]
       }
     ]
   },
-  "webhooks": [{ "channel": "bugs-and-balance", "name": "GitHub" }],
-  "invite": { "channel": "general", "max_age": 0, "max_uses": 0 }
+  "autoMod": [
+    {
+      "name": "No invite links",
+      "regex": ["(discord\\.gg|discord(app)?\\.com/invite)/[A-Za-z0-9-]+"],
+      "action": { "alert": "🧾-mod-log" },
+      "exemptRoles": ["Admin", "Moderator"],
+      "exemptChannels": ["🛡️-staff", "🧾-mod-log"]
+    }
+  ],
+  "event": {
+    "name": "Seed race — community night",
+    "description": "Bring a seed and a day. Everyone plays the same outbreak, then compares runs in #🧬-seeds-and-runs.",
+    "weekday": 6,
+    "hourUtc": 19,
+    "hours": 2,
+    "location": "https://driamlegion.github.io/pandemic-evolved/"
+  },
+  "webhooks": [
+    { "channel": "🐞-bugs-and-balance", "name": "GitHub", "env": "DISCORD_GITHUB_WEBHOOK_URL" },
+    { "channel": "📣-announcements", "name": "Releases", "env": "DISCORD_RELEASES_WEBHOOK_URL" }
+  ],
+  "invite": { "channel": "💬-general", "max_age": 0, "max_uses": 0 }
 }
