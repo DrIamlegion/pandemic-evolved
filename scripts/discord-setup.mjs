@@ -209,6 +209,13 @@ function validate() {
     if (!BP.event.name) problems.push("event: a name is required");
     if (!BP.event.location) problems.push("event: an external event needs a location");
   }
+  if (BP.memberVerification) {
+    const text = BP.memberVerification.description ?? "";
+    // Discord shows this above the single "I have read and agree" checkbox; the field list is legacy
+    // and any form_fields sent today come back as MEMBER_VERIFICATION_INVALID_FIELD_TYPE.
+    if (!text) problems.push("rules screening: a description is required");
+    if (text.length > 300) problems.push(`rules screening: description is ${text.length} chars, the limit is 300`);
+  }
   return problems;
 }
 
@@ -243,6 +250,9 @@ function printPlan() {
   if ((BP.emojis ?? []).length) console.log(`\nEmoji:  ${BP.emojis.map((emoji) => `:${emoji.name}:`).join(" ")}`);
   if ((BP.autoMod ?? []).length) console.log(`Auto-mod: ${BP.autoMod.map((rule) => rule.name).join(" / ")}`);
   if (BP.event) console.log(`Event:  ${BP.event.name} (weekday ${BP.event.weekday}, ${BP.event.hourUtc}:00Z)`);
+  if (BP.memberVerification) {
+    console.log(`Screen: members accept the rules before they see a channel (${BP.memberVerification.description.length} chars)`);
+  }
   console.log(`\nInvite: #${BP.invite?.channel ?? "-"} (never expires)`);
   console.log("Dry run: nothing was sent.");
 }
@@ -633,6 +643,17 @@ async function main() {
       const probe = await webhookCall("POST", hook.id, hook.token, "?wait=true", { content: "Koppeling getest." });
       if (probe?.id) await webhookCall("DELETE", hook.id, hook.token, `/messages/${probe.id}`);
       return `url in .env.local als ${envKey}, testbericht geplaatst en verwijderd`;
+    });
+  }
+
+  if (BP.memberVerification) {
+    await step("rules screening", async () => {
+      // PATCH, not PUT: the documented PUT answers 405, the same surprise onboarding had.
+      const saved = await api("PATCH", `/guilds/${guildId}/member-verification`, {
+        enabled: BP.memberVerification.enabled !== false,
+        description: BP.memberVerification.description,
+      });
+      return `gate on, version ${String(saved.version).slice(0, 10)}`;
     });
   }
 
