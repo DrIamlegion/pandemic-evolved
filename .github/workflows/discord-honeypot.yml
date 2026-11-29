@@ -1,0 +1,43 @@
+name: Discord honeypot
+
+# The trap has to work when nobody's PC is on. Every five minutes a runner reads the honeypot channel
+# and soft-bans whoever posted there; the counter is committed back so it survives between runs.
+# `npm run discord:honeypot` is the instant version — same script, gateway instead of a sweep.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two sweeps must not race each other over the same messages and the same counter file.
+concurrency:
+  group: discord-honeypot
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sweep the trap
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: node scripts/discord-honeypot.mjs --once
+      - name: Commit the counter
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- discord/honeypot-state.json; then
+            echo "counter unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add discord/honeypot-state.json
+          git commit -m "chore(discord): honeypot counter"
+          git push
