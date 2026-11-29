@@ -18,13 +18,10 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Pandemic: Evolved" />
     <meta name="twitter:card" content="summary" />
-    <!-- One inline emblem: the game's mark — the particle in the response ring, the same drawing as
-         `discord/icon.svg` and `src/components/BrandMark.tsx`. No extra request, crisp at 16px; the
-         six spokes are diameters because the filled core hides their middle. -->
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101317'/%3E%3Ccircle cx='16' cy='16' r='12.9' fill='none' stroke='%234b96e6' stroke-opacity='.6' stroke-width='.7'/%3E%3Cg fill='none' stroke='%23e08244' stroke-width='2.1' stroke-linecap='round'%3E%3Cpath d='M16 6.5V25.5'/%3E%3Cpath d='M16 6.5V25.5' transform='rotate(30 16 16)'/%3E%3Cpath d='M16 6.5V25.5' transform='rotate(60 16 16)'/%3E%3Cpath d='M16 6.5V25.5' transform='rotate(90 16 16)'/%3E%3Cpath d='M16 6.5V25.5' transform='rotate(120 16 16)'/%3E%3Cpath d='M16 6.5V25.5' transform='rotate(150 16 16)'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='5.8' fill='%23e08244'/%3E%3C/svg%3E"
-    />
+    <!-- The tab loads the tile itself: `public/icon.svg` is the one drawing of the mark, so the
+         favicon cannot drift from the Discord render (`discord/icon.png`) or from `BrandMark.tsx`.
+         Relative on purpose — `base: "./"` has to keep working under a project subpath. -->
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   </head>
   <body>
     <div id="root"></div>

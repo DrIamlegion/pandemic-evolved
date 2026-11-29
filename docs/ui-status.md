@@ -115,7 +115,7 @@ en krijgt callbacks; geen enkel component start zelf een run, leest de klok of s
 | `Sparklines.tsx` | Drie curves (infected, dead, cure) over de hele run, samen genormaliseerd | `st.history`, populatie | — |
 | `EndScreen.tsx` | Modale resultaatkaart (portaal): titel/kicker per zijde en `ending`, stats, sparklines, de **STRAIN DOSSIER // RUN SUMMARY**-plaat (alleen pathogeenmodus, bij winst én verlies), challenge, unlocks, replay/deel/uitdaag-knoppen, **`COPY RUN SEED`** (kopieert `runSummaryLine`, label wordt 1,8 s `COPIED`), vergelijking met echte uitbraken, "New outbreak" met een altijd zichtbare sticky voet | `st.mode`, `st.phase`, `st.ending`, `st.challenge`, `st.history`, `st.cure`, `st.dnaEarned`, `PATHOGENS`, `REAL_OUTBREAKS`, `caseFile`, `runSummaryLine` | Replay, link kopiëren, uitdaging kopiëren, seed kopiëren, opnieuw beginnen; Tab blijft in de kaart |
 | `AudioToggle.tsx` | De ene schakelaar van het geluid (`AUDIO: ON` / `MUTED`, lamp in `--holo` of grijs), met `aria-pressed` en de shortcut in de titel; staat in de startkop, in de HUD-brand en in de labtopbar | `toggleMuted`, `useMuted` | Geluid aan/uit (`M`) |
-| `BrandMark.tsx` | Het merk van het spel: het deeltje in de ring van de respons, als inline SVG op een 512-raster — koper uit `--dna`, staal uit `--holo`, dus geen eigen kleurwaarden. De zes assen zijn diameters in plaats van twaalf spikes, want de gevulde kern dekt hun midden af. 17px naast de wordmark in de HUD, 15px als stempel boven de kicker van het startscherm. Dezelfde vorm staat in de favicon (`index.html`, 32-raster) en als servertegel in `discord/icon.svg` / `icon.png` | — | — |
+| `BrandMark.tsx` | Het merk van het spel: het deeltje in de ring van de respons, als inline SVG op een 512-raster — koper uit `--dna`, staal uit `--holo`, dus geen eigen kleurwaarden. De zes assen zijn diameters in plaats van twaalf spikes, want de gevulde kern dekt hun midden af. 17px naast de wordmark in de HUD, 15px als stempel boven de kicker van het startscherm. De vorm zelf leeft als één bestand, `public/icon.svg`: de favicon laadt het direct en `discord/icon.png` is de 512px-render voor de servertegel; deze component herhaalt de geometrie omdat de chrome de lijnen in `--dna`/`--holo` nodig heeft | — | — |
 | `FieldManualModal.tsx` | Het **BSL-4 FIELD MANUAL**: gecentreerde dialoog (portaal) met vier tabs — `OVERVIEW`, `BSL-4 LAB & INCUBATION`, `COVERT OPS & INTEL`, `CONTROLS & SHORTCUTS` — elk een lead en zes term/notitie-regels in twee kolommen; pijlen wisselen van tab, Tab blijft in de kaart, Esc sluit en focus gaat terug naar de knop die hem opende | — | Tab kiezen (klik of ←/→), sluiten (×, Esc) |
 | `ReplayBanner.tsx` | REPLAY-strip met STOP (portaal) | `onStop`, `dormant` | Replay stoppen |
 | `LiveRegion.tsx` | Eén sr-only `role="status"`-regel voor de voorlezer (portaal op `body`) | `useBulletin`-tekst | — |
@@ -304,8 +304,8 @@ en de selectie, en geen schaduw, glas of gloed.
   terug aan de lijst (`src/mapFocus.ts`). Boven de kicker `OUTBREAK COMMAND` staat het merk
   (`BrandMark.tsx`, 15px) op een eigen regel: de kicker is 10px letterspaced caps die de kolom al
   vullen, dus het embleem erbinnen brak het label in tweeën — vandaar het merk erboven en
-  `white-space: nowrap` op de kicker. Dezelfde vorm draagt de favicon (`index.html`, 32-raster) en
-  de servertegel (`discord/icon.svg`, met `icon.png` als upload).
+  `white-space: nowrap` op de kicker. Dezelfde vorm komt uit `public/icon.svg`: de favicon laadt dat
+  bestand, en de servertegel is de 512px-render `discord/icon.png` die daaruit komt.
 - **Theatre-chrome** — `.tc-card`, de layout-/view-toggles, de speed-chips en de intel-pil zijn één
   matte kaart: `--panel`, `1px solid var(--line)`, `--radius`, geen schaduw of doorkijk.
   `tc-strain-meta` en `tc-door-label` staan op de 11px-vloer. De RESPONSE-strip houdt zijn hiërarchie

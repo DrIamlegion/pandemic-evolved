@@ -1,10 +1,11 @@
 /**
- * The game's own mark: the particle inside the response ring, the same drawing the community tile
- * carries (`discord/icon.svg`), so the tab, the command bar and the server are one identity.
+ * The game's own mark: the particle inside the response ring, the same drawing the tile carries
+ * (`public/icon.svg`, which the favicon loads and `discord/icon.png` is rendered from), so the tab,
+ * the command bar and the server are one identity.
  *
- * It is inline SVG and not a shipped PNG for two reasons the palette makes worth the few lines: the
- * strands have to take their colour from `--dna`/`--holo` like every other surface, and the mark is
- * drawn at 13-17px, where a 512px raster would only cost a request to look soft.
+ * It is inline SVG and not an <img> of the tile for two reasons the palette makes worth the few
+ * lines: the strokes have to take their colour from `--dna`/`--holo` like every other surface, and
+ * the mark is drawn at 15-17px, where a raster would only cost a request to look soft.
  *
  * The six spokes are diameters rather than twelve spikes: the filled core covers their middle, so
  * one line yields the pair of spikes on either side.

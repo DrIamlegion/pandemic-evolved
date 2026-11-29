@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!--
+    The game's tile: the particle in the ring of the response. This file is the one source of the
+    mark's proportions: the tab loads it directly (index.html), discord/icon.png is a 512px render of
+    it (Discord takes a raster), and src/components/BrandMark.tsx repeats the geometry because the
+    chrome needs the strokes in the palette tokens instead of baked colours.
+
+    The background keeps a rounded corner for the tab; Discord crops the tile to a circle, so the
+    corner never shows there. The mark stays inside the inscribed circle (x 113-399, y 83-429).
+  -->
+  <rect width="512" height="512" rx="56" fill="#101317" />
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#4b96e6" stroke-width="10" stroke-opacity="0.5" />
+  <g fill="none" stroke="#e08244" stroke-width="34" stroke-linecap="round">
+    <path d="M256 104V408" transform="rotate(0 256 256)" />
+    <path d="M256 104V408" transform="rotate(30 256 256)" />
+    <path d="M256 104V408" transform="rotate(60 256 256)" />
+    <path d="M256 104V408" transform="rotate(90 256 256)" />
+    <path d="M256 104V408" transform="rotate(120 256 256)" />
+    <path d="M256 104V408" transform="rotate(150 256 256)" />
+  </g>
+  <circle cx="256" cy="256" r="92" fill="#e08244" />
+</svg>
