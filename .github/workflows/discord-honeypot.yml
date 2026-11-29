@@ -20,14 +20,19 @@ concurrency:
 jobs:
   sweep:
     runs-on: ubuntu-latest
+    # A blocked run would hold the concurrency group and silently stop the sweeps: five minutes is
+    # four times what this job needs.
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Sweep the trap
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          HONEYPOT_CHANNEL_ID: "1576679502078287923"
+          HONEYPOT_GUILD_ID: "1576645162602340522"
         run: node scripts/discord-honeypot.mjs --once
       - name: Commit the counter
         run: |
