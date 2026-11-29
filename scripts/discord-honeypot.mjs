@@ -38,6 +38,10 @@ const TAG = DRY_RUN ? "[DRY-RUN] " : "";
 const BP = JSON.parse(readFileSync(join(ROOT, "discord", "server.json"), "utf8"));
 const STATE_FILE = join(ROOT, "discord", "honeypot-state.json");
 const HONEYPOT = BP.honeypot ?? { channel: "🚨-honeypot" };
+// Cloud hosts pass ids, because they should not depend on a channel name; locally the blueprint's
+// name is enough. Both are read from the environment first and `.env.local` only fills the gaps.
+const CHANNEL_ID = process.env.HONEYPOT_CHANNEL_ID?.trim() || null;
+const GUILD_ID_ENV = (process.env.HONEYPOT_GUILD_ID ?? process.env.DISCORD_GUILD_ID)?.trim() || null;
 const GUILD_MESSAGES = 1 << 9;
 const GUILDS = 1 << 0;
 const BAN_DELETE_SECONDS = 3600;
@@ -163,6 +167,56 @@ async function ensureWarning() {
     ).catch((error) => log(`could not add the outbreak reaction: ${error.message}`));
   }
   log(`warning message posted and pinned (${posted.id})`);
+}
+
+const COUNTER_PATTERN = /Soft bans triggered:\**\s*(\d+)/;
+
+function counterIn(message) {
+  if (!message || message.author?.id !== botId) return null;
+  // The bot's own message keeps its embeds even without the Message Content intent, so the counter
+  // can be read back with exactly the intents the trap already asks for.
+  for (const embed of message.embeds ?? []) {
+    const match = COUNTER_PATTERN.exec(embed.description ?? "");
+    if (match) return Number(match[1]);
+  }
+  return null;
+}
+
+async function readCounterFromDiscord() {
+  const pinned = await rest("GET", `/channels/${channel.id}/pins`).catch(() => []);
+  for (const message of pinned ?? []) {
+    const found = counterIn(message);
+    if (found !== null) {
+      state.messageId = message.id;
+      return found;
+    }
+  }
+  if (state.messageId) {
+    const own = await rest("GET", `/channels/${channel.id}/messages/${state.messageId}`).catch(() => null);
+    const found = counterIn(own);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/**
+ * A fresh container has no state file, and a rebuilt one may have an older copy. The pinned message
+ * is the durable copy, so the higher of the two wins and a restart can never lower the counter.
+ */
+async function reconcileCounter() {
+  const fromDiscord = await readCounterFromDiscord();
+  if (fromDiscord === null) {
+    log(`no counter in Discord yet; keeping ${state.softBans}`);
+    return;
+  }
+  if (fromDiscord > state.softBans) {
+    log(`counter recovered from Discord: ${state.softBans} → ${fromDiscord}`);
+    state.softBans = fromDiscord;
+    writeState(state);
+  } else if (fromDiscord < state.softBans) {
+    log(`Discord shows ${fromDiscord}, the file ${state.softBans}; rewriting the message`);
+    await editWarning();
+  }
 }
 
 async function editWarning() {
@@ -399,9 +453,14 @@ async function connect() {
   });
 }
 
-// A watcher should outlive a single failed request; anything unexpected is logged, not fatal.
+// A watcher should outlive a single failed request, so a stray rejection is only logged; a real
+// crash exits non-zero instead, because every host here restarts the process and a broken half-alive
+// instance would keep the trap quietly offline.
 process.on("unhandledRejection", (error) => log(`unhandled rejection: ${error?.message ?? error}`));
-process.on("uncaughtException", (error) => log(`uncaught exception: ${error?.message ?? error}`));
+process.on("uncaughtException", (error) => {
+  log(`uncaught exception: ${error?.stack ?? error}`);
+  process.exit(1);
+});
 
 function shutdown(signal) {
   stopping = true;
@@ -413,37 +472,53 @@ function shutdown(signal) {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-loadEnv();
-if (!process.env.DISCORD_BOT_TOKEN) {
-  console.error("DISCORD_BOT_TOKEN is not set; it belongs in `.env.local` (gitignored).");
+async function main() {
+  loadEnv();
+  if (!process.env.DISCORD_BOT_TOKEN) {
+    console.error("DISCORD_BOT_TOKEN is not set; pass it in the environment or in `.env.local` (gitignored).");
+    process.exit(1);
+  }
+
+  const me = await rest("GET", "/users/@me");
+  botId = me.id;
+  const guilds = await rest("GET", "/users/@me/guilds");
+  const guild =
+    (GUILD_ID_ENV ? guilds.find((entry) => entry.id === GUILD_ID_ENV) : null) ??
+    guilds.find((entry) => entry.name === BP.guild) ??
+    (guilds.length === 1 ? guilds[0] : null);
+  if (!guild) throw new Error(`the bot is not in ${BP.guild ?? "the server"}`);
+  guildId = guild.id;
+
+  const channels = await rest("GET", `/guilds/${guildId}/channels`);
+  channel = CHANNEL_ID
+    ? channels.find((entry) => entry.id === CHANNEL_ID)
+    : channels.find((entry) => entry.name === HONEYPOT.channel && entry.type === 0);
+  if (!channel) {
+    throw new Error(
+      CHANNEL_ID
+        ? `HONEYPOT_CHANNEL_ID ${CHANNEL_ID} is not a channel in ${guild.name}`
+        : `#${HONEYPOT.channel} does not exist yet — run \`npm run discord:setup\` first`,
+    );
+  }
+
+  const roles = await rest("GET", `/guilds/${guildId}/roles`);
+  const staffNames = new Set(["Admin", "Moderator"]);
+  staffRoles = new Set(roles.filter((role) => staffNames.has(role.name)).map((role) => role.id));
+
+  log(
+    `honeypot is #${channel.name} in ${guild.name}${DRY_RUN ? " (dry run: nobody is banned, nothing is written)" : ""}`,
+  );
+  await ensureWarning();
+  await reconcileCounter();
+  if (ONCE) {
+    const swept = await sweep();
+    log(swept ? `${TAG}sweep finished: ${swept} offender(s)` : `${TAG}sweep finished: the trap is empty`);
+    process.exit(0);
+  }
+  await connect();
+}
+
+main().catch((error) => {
+  log(`startup failed: ${error.message}`);
   process.exit(1);
-}
-
-const me = await rest("GET", "/users/@me");
-botId = me.id;
-const guilds = await rest("GET", "/users/@me/guilds");
-const guild =
-  (process.env.DISCORD_GUILD_ID ? guilds.find((entry) => entry.id === process.env.DISCORD_GUILD_ID) : null) ??
-  guilds.find((entry) => entry.name === BP.guild) ??
-  (guilds.length === 1 ? guilds[0] : null);
-if (!guild) throw new Error(`the bot is not in ${BP.guild ?? "the server"}`);
-guildId = guild.id;
-
-const channels = await rest("GET", `/guilds/${guildId}/channels`);
-channel = channels.find((entry) => entry.name === HONEYPOT.channel && entry.type === 0);
-if (!channel) {
-  throw new Error(`#${HONEYPOT.channel} does not exist yet — run \`npm run discord:setup\` first`);
-}
-
-const roles = await rest("GET", `/guilds/${guildId}/roles`);
-const staffNames = new Set(["Admin", "Moderator"]);
-staffRoles = new Set(roles.filter((role) => staffNames.has(role.name)).map((role) => role.id));
-
-log(`honeypot is #${channel.name} in ${guild.name}${DRY_RUN ? " (dry run: nobody is banned, nothing is written)" : ""}`);
-await ensureWarning();
-if (ONCE) {
-  const swept = await sweep();
-  log(swept ? `${TAG}sweep finished: ${swept} offender(s)` : `${TAG}sweep finished: the trap is empty`);
-  process.exit(0);
-}
-await connect();
+});
