@@ -12,6 +12,7 @@ npm test        # the node:test suites in scripts/
 npm run check   # test + build + ui:gate + the balance sweep
 npm run ui:gate # contract gate: drives Chromium over the five screens
 npm run inspect # the same run without the gate banner
+npm run discord:setup # builds the community server from discord/server.json (needs DISCORD_BOT_TOKEN)
 ```
 
 `npm run ui:gate` opens Start, both world chairs, the Laboratory and the EndScreen at

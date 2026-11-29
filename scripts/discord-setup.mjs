@@ -1,0 +1,470 @@
+#!/usr/bin/env node
+/**
+ * Builds the community server described in `discord/server.json`, over the Discord REST API.
+ *
+ * Discord has no endpoint for creating a guild, so the server itself is made by hand once; this
+ * takes over the part that can be built: categories, text/forum/voice channels with their topics,
+ * slowmode and forum tags, the role set with colours and permissions, the channel overwrites, the
+ * `#start-here` copy, the welcome screen and a never-expiring invite.
+ *
+ * It is idempotent and it never deletes: roles, categories and channels are found by name and
+ * patched, a channel the bot has already posted in is left alone, and an existing invite is
+ * reused. Run it again after enabling Community to pick up the announcement channel.
+ *
+ *   node scripts/discord-setup.mjs --dry-run   # validate the blueprint, print the plan, send nothing
+ *   npm run discord:setup                      # apply it
+ *
+ * The token lives in `DISCORD_BOT_TOKEN` in `.env.local` (gitignored) and needs Manage Channels,
+ * Manage Roles and Send Messages — Administrator is the simple choice for a one-off setup.
+ * `DISCORD_GUILD_ID` picks the server; without it the bot's only server is used, or the one named
+ * in the blueprint.
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const API = "https://discord.com/api/v10";
+const DRY_RUN = process.argv.includes("--dry-run");
+const BP = JSON.parse(readFileSync(join(ROOT, "discord", "server.json"), "utf8"));
+
+/** Discord's permission bits, named so the blueprint reads like the server settings screen. */
+const PERMISSIONS = {
+  CREATE_INSTANT_INVITE: 0,
+  KICK_MEMBERS: 1,
+  BAN_MEMBERS: 2,
+  ADMINISTRATOR: 3,
+  MANAGE_CHANNELS: 4,
+  MANAGE_GUILD: 5,
+  ADD_REACTIONS: 6,
+  VIEW_AUDIT_LOG: 7,
+  PRIORITY_SPEAKER: 8,
+  STREAM: 9,
+  VIEW_CHANNEL: 10,
+  SEND_MESSAGES: 11,
+  SEND_TTS_MESSAGES: 12,
+  MANAGE_MESSAGES: 13,
+  EMBED_LINKS: 14,
+  ATTACH_FILES: 15,
+  READ_MESSAGE_HISTORY: 16,
+  MENTION_EVERYONE: 17,
+  USE_EXTERNAL_EMOJIS: 18,
+  VIEW_GUILD_INSIGHTS: 19,
+  CONNECT: 20,
+  SPEAK: 21,
+  MUTE_MEMBERS: 22,
+  DEAFEN_MEMBERS: 23,
+  MOVE_MEMBERS: 24,
+  USE_VAD: 25,
+  CHANGE_NICKNAME: 26,
+  MANAGE_NICKNAMES: 27,
+  MANAGE_ROLES: 28,
+  MANAGE_WEBHOOKS: 29,
+  MANAGE_GUILD_EXPRESSIONS: 30,
+  USE_APPLICATION_COMMANDS: 31,
+  REQUEST_TO_SPEAK: 32,
+  MANAGE_EVENTS: 33,
+  MANAGE_THREADS: 34,
+  CREATE_PUBLIC_THREADS: 35,
+  CREATE_PRIVATE_THREADS: 36,
+  USE_EXTERNAL_STICKERS: 37,
+  SEND_MESSAGES_IN_THREADS: 38,
+  MODERATE_MEMBERS: 40,
+};
+
+const TYPES = { text: 0, voice: 2, announcement: 5, forum: 15 };
+const MUTED_ROLE = "Muted";
+/** A muted member is stopped per channel: Discord roles only grant, they cannot deny. */
+const MUTE_DENY = ["SEND_MESSAGES", "SEND_MESSAGES_IN_THREADS", "ADD_REACTIONS", "CREATE_PUBLIC_THREADS", "SPEAK"];
+
+const bitfield = (names = []) => names.reduce((total, name) => total | (1n << BigInt(PERMISSIONS[name])), 0n).toString();
+const colour = (hex) => parseInt(String(hex).replace("#", ""), 16);
+
+function splitMessage(text, limit = 1900) {
+  const chunks = [];
+  let current = "";
+  for (const line of text.split("\n")) {
+    if (current.length + line.length + 1 > limit) {
+      if (current) chunks.push(current);
+      current = line.slice(0, limit);
+    } else {
+      current = current ? `${current}\n${line}` : line;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+function validate() {
+  const problems = [];
+  const roleNames = new Set((BP.roles ?? []).map((role) => role.name));
+  const channelNames = new Map();
+  for (const role of BP.roles ?? []) {
+    for (const name of role.permissions ?? []) {
+      if (!(name in PERMISSIONS)) problems.push(`role ${role.name}: unknown permission ${name}`);
+    }
+  }
+  for (const category of BP.categories ?? []) {
+    for (const channel of category.channels ?? []) {
+      if (!(channel.type in TYPES)) problems.push(`${channel.name}: unknown channel type ${channel.type}`);
+      if (channelNames.has(channel.name)) problems.push(`channel ${channel.name} is defined twice`);
+      channelNames.set(channel.name, channel.type);
+      for (const overwrite of channel.overwrites ?? []) {
+        if (overwrite.role !== "@everyone" && !roleNames.has(overwrite.role)) {
+          problems.push(`${channel.name}: overwrite names unknown role ${overwrite.role}`);
+        }
+        for (const name of [...(overwrite.allow ?? []), ...(overwrite.deny ?? [])]) {
+          if (!(name in PERMISSIONS)) problems.push(`${channel.name}: unknown permission ${name}`);
+        }
+      }
+    }
+  }
+  for (const message of BP.messages ?? []) {
+    if (!channelNames.has(message.channel)) problems.push(`message targets unknown channel ${message.channel}`);
+  }
+  for (const entry of BP.welcomeScreen?.channels ?? []) {
+    if (!channelNames.has(entry.channel)) problems.push(`welcome screen names unknown channel ${entry.channel}`);
+    // Discord refuses a welcome card without 1–50 characters of description.
+    if (!entry.description || entry.description.length > 50) {
+      problems.push(`welcome screen ${entry.channel}: description must be 1–50 characters`);
+    }
+  }
+  if (BP.invite && !channelNames.has(BP.invite.channel)) problems.push(`invite targets unknown channel ${BP.invite.channel}`);
+  if (BP.onboarding) {
+    const prompts = BP.onboarding.prompts ?? [];
+    if (prompts.length < 1 || prompts.length > 7) problems.push("onboarding: Discord takes 1–7 prompts");
+    for (const prompt of prompts) {
+      if (!prompt.title || prompt.title.length > 100) problems.push(`onboarding prompt "${prompt.title}": title must be 1–100 characters`);
+      const options = prompt.options ?? [];
+      if (options.length < 1 || options.length > 15) problems.push(`onboarding prompt "${prompt.title}": 1–15 options`);
+      for (const option of options) {
+        if (!option.title || option.title.length > 50) problems.push(`onboarding option in "${prompt.title}": title must be 1–50 characters`);
+        if (option.description && option.description.length > 100) {
+          problems.push(`onboarding option "${option.title}": description must be at most 100 characters`);
+        }
+        for (const role of option.roles ?? []) {
+          if (!roleNames.has(role)) problems.push(`onboarding option "${option.title}": unknown role ${role}`);
+        }
+        for (const channel of option.channels ?? []) {
+          if (!channelNames.has(channel)) problems.push(`onboarding option "${option.title}": unknown channel ${channel}`);
+        }
+        if ((option.roles ?? []).length === 0 && (option.channels ?? []).length === 0) {
+          problems.push(`onboarding option "${option.title}": needs a role or a channel`);
+        }
+      }
+    }
+    for (const name of BP.onboarding.defaultChannels ?? []) {
+      if (!channelNames.has(name)) problems.push(`onboarding: unknown default channel ${name}`);
+    }
+  }
+  return problems;
+}
+
+function printPlan() {
+  console.log(`Server: ${BP.guild ?? "(from DISCORD_GUILD_ID)"}`);
+  console.log(`Roles:  ${(BP.roles ?? []).map((role) => role.name).join(", ")}`);
+  for (const category of BP.categories ?? []) {
+    console.log(`\n${category.name}`);
+    for (const channel of category.channels ?? []) {
+      const extras = [
+        channel.slowmode ? `slowmode ${channel.slowmode}s` : "",
+        channel.tags ? `tags: ${channel.tags.join(" / ")}` : "",
+        channel.overwrites ? `${channel.overwrites.length} overwrite(s)` : "",
+      ].filter(Boolean);
+      console.log(`  #${channel.name.padEnd(18)} ${channel.type.padEnd(12)} ${extras.join(" · ")}`);
+    }
+  }
+  for (const message of BP.messages ?? []) {
+    const chunks = splitMessage(message.content).length;
+    console.log(`\nPost in #${message.channel}: ${message.content.length} chars → ${chunks} message(s)`);
+  }
+  if (BP.onboarding) {
+    console.log(`\nOnboarding (${BP.onboarding.mode ?? "default"}, default: ${(BP.onboarding.defaultChannels ?? []).join(", ")})`);
+    for (const prompt of BP.onboarding.prompts ?? []) {
+      console.log(`  ${prompt.required ? "*" : " "} ${prompt.title} → ${prompt.options.map((option) => option.title).join(" / ")}`);
+    }
+  }
+  console.log(`\nInvite: #${BP.invite?.channel ?? "-"} (never expires)`);
+  console.log("Dry run: nothing was sent.");
+}
+
+function loadEnv() {
+  for (const file of [".env.local", ".env"]) {
+    const path = join(ROOT, file);
+    if (!existsSync(path)) continue;
+    for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+      const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+      if (!match) continue;
+      const value = match[2].trim().replace(/^(['"])(.*)\1$/, "$2");
+      if (process.env[match[1]] === undefined) process.env[match[1]] = value;
+    }
+  }
+}
+
+async function api(method, path, body) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const response = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`,
+        "Content-Type": "application/json",
+        "User-Agent": "pandemic-evolved-discord-setup (1.0)",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (response.status === 429) {
+      const retry = await response.json().catch(() => ({ retry_after: 1 }));
+      await new Promise((done) => setTimeout(done, Math.ceil((retry.retry_after ?? 1) * 1000) + 250));
+      continue;
+    }
+    if (!response.ok) {
+      const text = (await response.text()).slice(0, 400);
+      throw new Error(`${method} ${path} → ${response.status} ${text}`);
+    }
+    return response.status === 204 ? null : response.json();
+  }
+  throw new Error(`${method} ${path} → rate limited four times`);
+}
+
+const failures = [];
+
+async function step(label, run) {
+  try {
+    const note = await run();
+    console.log(`✓ ${label}${note ? ` — ${note}` : ""}`);
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    failures.push(`${label}: ${message}`);
+    console.log(`✗ ${label} — ${message}`);
+    return false;
+  }
+}
+
+function overwritesFor(channel, roleIds) {
+  const entries = [...(channel.overwrites ?? [])];
+  entries.push({ role: MUTED_ROLE, deny: MUTE_DENY });
+  const used = new Set();
+  const result = [];
+  for (const entry of entries) {
+    if (used.has(entry.role)) continue;
+    used.add(entry.role);
+    const id = entry.role === "@everyone" ? roleIds.everyone : roleIds.roles.get(entry.role);
+    if (!id) continue;
+    result.push({ id, type: 0, allow: bitfield(entry.allow), deny: bitfield(entry.deny) });
+  }
+  return result;
+}
+
+/** Onboarding ids are snowflakes; stored ones are reused so a re-run does not reset members' answers. */
+function onboardingPayload(channels, roleIds, existing) {
+  let serial = 1600000000000000000n;
+  const nextId = () => (serial += 1n).toString();
+  const channelId = (name) => channels.find((entry) => entry.name === name)?.id;
+  const storedPrompts = existing?.prompts ?? [];
+  const promptId = (title) => storedPrompts.find((entry) => entry.title === title)?.id ?? nextId();
+  const optionId = (promptTitle, title) =>
+    (storedPrompts.find((entry) => entry.title === promptTitle)?.options ?? []).find((entry) => entry.title === title)?.id ?? nextId();
+
+  return {
+    enabled: true,
+    // 0 = default onboarding for every new member, 1 = the advanced rules-screening flow.
+    mode: BP.onboarding.mode === "advanced" ? 1 : 0,
+    default_channel_ids: (BP.onboarding.defaultChannels ?? []).map(channelId).filter(Boolean),
+    prompts: (BP.onboarding.prompts ?? []).map((prompt) => ({
+      id: promptId(prompt.title),
+      type: 0,
+      title: prompt.title,
+      single_select: prompt.singleSelect !== false,
+      required: Boolean(prompt.required),
+      in_onboarding: prompt.inOnboarding !== false,
+      options: prompt.options.map((option) => ({
+        id: optionId(prompt.title, option.title),
+        title: option.title,
+        description: option.description ?? null,
+        role_ids: (option.roles ?? []).map((name) => roleIds.get(name)).filter(Boolean),
+        channel_ids: (option.channels ?? []).map(channelId).filter(Boolean),
+      })),
+    })),
+  };
+}
+
+async function main() {
+  const problems = validate();
+  if (problems.length > 0) {
+    console.error("The blueprint is not valid:");
+    for (const problem of problems) console.error(`  · ${problem}`);
+    process.exit(1);
+  }
+  if (DRY_RUN) {
+    printPlan();
+    return;
+  }
+
+  loadEnv();
+  if (!process.env.DISCORD_BOT_TOKEN) {
+    console.error(
+      "DISCORD_BOT_TOKEN is not set.\n\n" +
+        "Create a bot at https://discord.com/developers/applications, copy its token, and put it in\n" +
+        "`.env.local` in this project as DISCORD_BOT_TOKEN=… (that file is gitignored). Invite the bot\n" +
+        "to the server with Manage Channels, Manage Roles and Send Messages, then run this again.",
+    );
+    process.exit(1);
+  }
+
+  const guilds = await api("GET", "/users/@me/guilds");
+  const wanted = process.env.DISCORD_GUILD_ID;
+  const guild =
+    (wanted ? guilds.find((entry) => entry.id === wanted) : null) ??
+    (BP.guild ? guilds.find((entry) => entry.name === BP.guild) : null) ??
+    (guilds.length === 1 ? guilds[0] : null);
+  if (!guild) {
+    throw new Error(
+      `The bot is not in ${BP.guild ?? "the requested server"}. Invite it first, or set DISCORD_GUILD_ID. ` +
+        `It is currently in: ${guilds.map((entry) => entry.name).join(", ") || "(no servers)"}.`,
+    );
+  }
+  const guildId = guild.id;
+  const me = await api("GET", "/users/@me");
+  console.log(`Building "${guild.name}" (${guildId}) as ${me.username}.`);
+
+  const roles = await api("GET", `/guilds/${guildId}/roles`);
+  const everyoneRole = roles.find((role) => role.id === guildId);
+  if (everyoneRole && BP.everyone?.allow) {
+    await step("@everyone base permissions", async () => {
+      await api("PATCH", `/guilds/${guildId}/roles/${everyoneRole.id}`, { permissions: bitfield(BP.everyone.allow) });
+      return `${BP.everyone.allow.length} granted`;
+    });
+  }
+
+  const roleIds = new Map();
+  for (const def of BP.roles ?? []) {
+    await step(`role ${def.name}`, async () => {
+      const existing = roles.find((role) => role.name === def.name && role.id !== guildId);
+      const body = {
+        name: def.name,
+        color: def.color ? colour(def.color) : 0,
+        hoist: Boolean(def.hoist),
+        mentionable: Boolean(def.mentionable),
+        permissions: bitfield(def.permissions),
+      };
+      const role = existing
+        ? await api("PATCH", `/guilds/${guildId}/roles/${existing.id}`, body)
+        : await api("POST", `/guilds/${guildId}/roles`, body);
+      roleIds.set(def.name, role.id);
+      return existing ? "updated" : "created";
+    });
+  }
+
+  const channels = await api("GET", `/guilds/${guildId}/channels`);
+  const everyoneId = guildId;
+  const byName = (name, type) => channels.find((channel) => channel.name === name && channel.type === type);
+
+  for (const category of BP.categories ?? []) {
+    let parent = byName(category.name, 4);
+    await step(`category ${category.name}`, async () => {
+      if (parent) return "exists";
+      parent = await api("POST", `/guilds/${guildId}/channels`, { name: category.name, type: 4, position: channels.length });
+      channels.push(parent);
+      return "created";
+    });
+    if (!parent) continue;
+
+    for (const channel of category.channels ?? []) {
+      await step(`#${channel.name}`, async () => {
+        const type = TYPES[channel.type];
+        const body = {
+          name: channel.name,
+          type,
+          parent_id: parent.id,
+          permission_overwrites: overwritesFor(channel, { everyone: everyoneId, roles: roleIds }),
+        };
+        if (channel.type !== "voice") body.topic = channel.topic ?? "";
+        if (channel.slowmode) body.rate_limit_per_user = channel.slowmode;
+        if (channel.type === "forum") body.available_tags = (channel.tags ?? []).map((name) => ({ name }));
+
+        const existing = byName(channel.name, type);
+        // A channel's type is fixed at creation; sending it back on a PATCH is rejected.
+        const patch = { ...body };
+        delete patch.type;
+        const saved = existing
+          ? await api("PATCH", `/channels/${existing.id}`, patch)
+          : await api("POST", `/guilds/${guildId}/channels`, body);
+        if (!existing) channels.push(saved);
+        if (existing) return "updated";
+        return "created";
+      });
+    }
+  }
+
+  for (const message of BP.messages ?? []) {
+    await step(`post in #${message.channel}`, async () => {
+      const channel = channels.find((entry) => entry.name === message.channel);
+      if (!channel) throw new Error("channel not found");
+      const recent = await api("GET", `/channels/${channel.id}/messages?limit=50`);
+      if (recent.some((entry) => entry.author?.id === me.id)) return "already posted, skipped";
+      const chunks = splitMessage(message.content);
+      for (const chunk of chunks) {
+        await api("POST", `/channels/${channel.id}/messages`, { content: chunk, allowed_mentions: { parse: [] } });
+      }
+      return `${chunks.length} message(s)`;
+    });
+  }
+
+  if (BP.welcomeScreen) {
+    await step("welcome screen", async () => {
+      const cards = (BP.welcomeScreen.channels ?? [])
+        .map((card) => ({ channel: channels.find((entry) => entry.name === card.channel), description: card.description }))
+        .filter((card) => card.channel);
+      await api("PATCH", `/guilds/${guildId}/welcome-screen`, {
+        description: BP.welcomeScreen.description,
+        welcome_channels: cards.map((card) => ({ channel_id: card.channel.id, description: card.description })),
+      });
+      return `${cards.length} channel(s)`;
+    });
+  }
+
+  if (BP.onboarding) {
+    await step("onboarding", async () => {
+      const existing = await api("GET", `/guilds/${guildId}/onboarding`);
+      // Discord models this as a whole-object replace, hence PUT (PATCH answers 405).
+      const saved = await api("PUT", `/guilds/${guildId}/onboarding`, onboardingPayload(channels, roleIds, existing));
+      const prompts = saved?.prompts ?? [];
+      return `${prompts.length} prompt(s): ${prompts.map((prompt) => prompt.title).join(" / ")}`;
+    });
+  }
+
+  if (BP.invite) {
+    await step("invite", async () => {
+      const channel = channels.find((entry) => entry.name === BP.invite.channel);
+      if (!channel) throw new Error("channel not found");
+      const existing = await api("GET", `/channels/${channel.id}/invites`);
+      const invite =
+        existing[0] ??
+        (await api("POST", `/channels/${channel.id}/invites`, {
+          max_age: BP.invite.max_age ?? 0,
+          max_uses: BP.invite.max_uses ?? 0,
+          unique: true,
+        }));
+      return `https://discord.gg/${invite.code}`;
+    });
+  }
+
+  if (failures.length > 0) {
+    console.log(`\n${failures.length} step(s) failed:`);
+    for (const failure of failures) console.log(`  · ${failure}`);
+    if (failures.some((failure) => /^#announcements/.test(failure) || /Missing Access/.test(failure))) {
+      console.log("\nAnnouncement channels and the welcome screen need Community enabled first:");
+      console.log("Server Settings → Enable Community, then run this again — every other step is idempotent.");
+    }
+    process.exitCode = 1;
+    return;
+  }
+  console.log("\nDone. The only thing the API cannot set is the server icon: Server Settings → Overview → upload one.");
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

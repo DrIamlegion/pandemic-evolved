@@ -1,0 +1,160 @@
+{
+  "guild": "Pandemic: Evolved",
+  "everyone": {
+    "allow": [
+      "VIEW_CHANNEL",
+      "READ_MESSAGE_HISTORY",
+      "SEND_MESSAGES",
+      "ADD_REACTIONS",
+      "ATTACH_FILES",
+      "EMBED_LINKS",
+      "USE_EXTERNAL_EMOJIS",
+      "USE_EXTERNAL_STICKERS",
+      "CONNECT",
+      "SPEAK",
+      "USE_VAD",
+      "CREATE_PUBLIC_THREADS",
+      "SEND_MESSAGES_IN_THREADS",
+      "CREATE_INSTANT_INVITE",
+      "CHANGE_NICKNAME",
+      "USE_APPLICATION_COMMANDS"
+    ]
+  },
+  "roles": [
+    { "name": "Admin", "color": "#dc4c4c", "hoist": true, "permissions": ["ADMINISTRATOR"] },
+    {
+      "name": "Moderator",
+      "color": "#e08244",
+      "hoist": true,
+      "permissions": [
+        "KICK_MEMBERS",
+        "MANAGE_MESSAGES",
+        "MANAGE_THREADS",
+        "MODERATE_MEMBERS",
+        "MOVE_MEMBERS",
+        "DEAFEN_MEMBERS",
+        "VIEW_AUDIT_LOG"
+      ]
+    },
+    { "name": "Contributor", "color": "#4b96e6", "hoist": false, "permissions": [] },
+    { "name": "Player", "color": "#6fae8f", "hoist": false, "permissions": [] },
+    { "name": "Muted", "color": "#6c7a89", "hoist": false, "permissions": [] }
+  ],
+  "categories": [
+    {
+      "name": "WELCOME",
+      "channels": [
+        {
+          "name": "start-here",
+          "type": "text",
+          "topic": "Rules, links and how the two chairs work. Read this first.",
+          "overwrites": [{ "role": "@everyone", "deny": ["SEND_MESSAGES"] }, { "role": "Moderator", "allow": ["SEND_MESSAGES"] }]
+        },
+        {
+          "name": "announcements",
+          "type": "announcement",
+          "topic": "New builds, patch notes and spotlight runs.",
+          "overwrites": [
+            { "role": "@everyone", "deny": ["SEND_MESSAGES", "ADD_REACTIONS"] },
+            { "role": "Moderator", "allow": ["SEND_MESSAGES"] }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "THE OUTBREAK",
+      "channels": [
+        { "name": "general", "type": "text", "topic": "One outbreak, two chairs. Talk about the run you are in." },
+        {
+          "name": "seeds-and-runs",
+          "type": "forum",
+          "topic": "Share a seed and the link that replays it. One thread per run.",
+          "tags": ["Win", "Loss", "Cure held", "Bug", "Challenge"]
+        },
+        {
+          "name": "daily-seed",
+          "type": "text",
+          "topic": "Today's seed and the challenge thread.",
+          "overwrites": [{ "role": "@everyone", "deny": ["SEND_MESSAGES"] }, { "role": "Moderator", "allow": ["SEND_MESSAGES"] }]
+        },
+        { "name": "screenshots", "type": "text", "topic": "The map, the lab, the end card. One image per message." },
+        { "name": "help", "type": "text", "topic": "Stuck on the cure clock or the lab? Post seed, day and difficulty." },
+        {
+          "name": "bugs-and-balance",
+          "type": "text",
+          "topic": "Bugs and balance reports. Always include the ?seed=… link.",
+          "slowmode": 30
+        },
+        { "name": "feature-ideas", "type": "text", "topic": "What the next build should do. Upvote with reactions, not +1 posts." }
+      ]
+    },
+    {
+      "name": "THE LAB",
+      "channels": [
+        { "name": "dev-log", "type": "text", "topic": "What changed and why, straight from the commit log." },
+        { "name": "off-topic", "type": "text", "topic": "Everything that is not an outbreak." },
+        { "name": "outbreak-lounge", "type": "voice" }
+      ]
+    },
+    {
+      "name": "STAFF",
+      "channels": [
+        {
+          "name": "staff",
+          "type": "text",
+          "topic": "Planning, reports, who does what.",
+          "overwrites": [{ "role": "@everyone", "deny": ["VIEW_CHANNEL"] }, { "role": "Moderator", "allow": ["VIEW_CHANNEL"] }]
+        },
+        {
+          "name": "mod-log",
+          "type": "text",
+          "topic": "Warnings, timeouts, deleted messages.",
+          "overwrites": [{ "role": "@everyone", "deny": ["VIEW_CHANNEL"] }, { "role": "Moderator", "allow": ["VIEW_CHANNEL"] }]
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "channel": "start-here",
+      "content": "## Pandemic: Evolved\nTwo chairs, one outbreak. You are the strain, or you are the world response. Both chairs play the same outbreak and the same seed; the other side is simulated, not scripted.\n\n## How to share a run\nEvery run is a seed and a day. Paste the card exactly as the game copies it:\n`Seed #12345 · Virus · Brutal · Day 184`\nand the replay link that rebuilds that state, paused:\n`?seed=12345&day=184&origin=usa&pathogen=virus&difficulty=brutal`\nAdd `play=1` to the link to keep the run going instead of pausing it.\n\n## Reporting a bug\nSeed, day, origin, pathogen, difficulty, chair — what you expected, what happened, and a screenshot. The `?seed=` link is worth more than a paragraph: it puts a moderator in the same run you were in.\n\n## Balance\nThe simulation's constants are frozen behind measured sweeps, so \"make it easier\" is not a fix on its own. Bring a seed and a day count, and the discussion starts there.\n\n## Rules\n1. Be decent. No harassment, slurs, or piling on — in a game about killing a world, the people here are still people.\n2. English in public channels, so everyone can follow the run.\n3. Keep it in the right channel: bugs in #bugs-and-balance, screenshots in #screenshots, runs in #seeds-and-runs.\n4. Back a claim with a run. \"The cure clock is unfair\" without a seed, day and difficulty is a mood, not a report.\n5. No piracy, key resale, ads or unsolicited self-promotion. Ask a moderator before posting your own project.\n6. Spoilers for new content go behind a spoiler tag for the first week after a build.\n7. Do not impersonate staff or other players.\n8. A moderator's call is final in the moment; appeal it in a DM, not in the channel."
+    }
+  ],
+  "welcomeScreen": {
+    "description": "Pick a chair, share a seed, argue about the cure clock.",
+    "channels": [
+      { "channel": "start-here", "description": "Rules and how to share a run" },
+      { "channel": "general", "description": "Talk about the run you are in" },
+      { "channel": "seeds-and-runs", "description": "Post a seed and its replay link" }
+    ]
+  },
+  "onboarding": {
+    "mode": "default",
+    "defaultChannels": ["start-here", "general"],
+    "prompts": [
+      {
+        "title": "Which chair do you play?",
+        "singleSelect": true,
+        "required": true,
+        "inOnboarding": true,
+        "options": [
+          { "title": "Pathogen", "description": "Evolve the strain and outrun the cure", "roles": ["Player"] },
+          { "title": "World response", "description": "Fund the labs and hold the cure clock", "roles": ["Player"] },
+          { "title": "Both", "description": "I pick a chair per run", "roles": ["Player"] }
+        ]
+      },
+      {
+        "title": "What do you want first?",
+        "singleSelect": true,
+        "required": false,
+        "inOnboarding": true,
+        "options": [
+          { "title": "Play a run", "description": "Start with the rules and a run", "roles": ["Player"], "channels": ["start-here"] },
+          { "title": "Report a bug", "description": "Post the seed, day and what broke", "roles": ["Player"], "channels": ["bugs-and-balance"] },
+          { "title": "Follow development", "description": "Follow the build notes", "roles": ["Contributor"], "channels": ["dev-log"] }
+        ]
+      }
+    ]
+  },
+  "invite": { "channel": "general", "max_age": 0, "max_uses": 0 }
+}

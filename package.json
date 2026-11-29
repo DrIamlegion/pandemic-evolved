@@ -25,6 +25,7 @@
     "balance:walkover": "node scripts/walkover-sweep.mjs",
     "map:preview": "node scripts/map-preview.mjs",
     "inspect": "node scripts/ui-inspect.mjs",
+    "discord:setup": "node scripts/discord-setup.mjs",
     "ui:gate": "node scripts/ui-inspect.mjs --gate",
     "check": "npm test && npm run build && npm run ui:gate && npm run balance",
     "map:data": "node scripts/map-data.mjs",
