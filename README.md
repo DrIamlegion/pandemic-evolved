@@ -137,3 +137,8 @@ docs/            ui-status.md — screens, style, measurements and the test cont
 
 `src/game/` imports no React, and `src/components/` never reads prose from the simulation: events
 carry `milestone` and `topic` flags, and the screens branch on those.
+
+## License
+
+MIT — see [LICENSE](LICENSE). You may use, modify, and redistribute this code, including
+commercially, as long as the copyright notice and permission notice stay with it.
