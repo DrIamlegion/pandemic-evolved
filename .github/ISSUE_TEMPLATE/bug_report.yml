@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in the browser build is broken, blank or unfair to play.
+title: "[Bug]: "
+# The `bug` label exists on the repo; a form cannot invent one.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time — this game has no backend, so a report is the only
+        way a run that broke on someone else's machine comes to light. Reload the page
+        once before filing: most of what looks like a dead button is a stale build.
+
+        The live build is https://driamlegion.github.io/pandemic-evolved/
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Two or three sentences are enough. Name the screen (start, world map, laboratory, end screen) and the button you pressed.
+      placeholder: "I picked a country in the list and pressed BEGIN, but the day counter stayed on DAY 1 and the clock never moved. I expected the outbreak to start spreading."
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      description: Browser plus version, operating system, and whether it is a phone or a desktop.
+      placeholder: "Windows 11 · Chrome 130 · desktop, or iOS 18 · Safari · iPhone 13"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: opened-in
+    attributes:
+      label: How did the page open when it broke?
+      description: >-
+        This matters more than it looks. The globe only starts loading its style on the
+        next animation frame, so a tab that is not being painted (background tab, or a
+        webview that pauses frames) used to leave the map blank and BEGIN disabled. The
+        setup now always offers an origin list — knowing which case you hit tells me
+        whether it was that, or something else.
+      options:
+        - Normal tab, I was looking at it the whole time
+        - Background tab — opened it, switched away, came back
+        - Inside Discord's in-app browser / a webview
+        - Other (say which in the description above)
+    validations:
+      required: true
+
+  - type: input
+    id: fixture
+    attributes:
+      label: Seed and day (if the run was already going)
+      description: >-
+        Copy the numbers from the fixture link, e.g. seed=7 and day=150 for
+        ?seed=7&day=150&origin=usa&pathogen=bacteria. Replaying that link is how I see
+        the exact day you saw.
+      placeholder: "seed=7, day=150 (or: not sure)"
+    validations:
+      required: false
