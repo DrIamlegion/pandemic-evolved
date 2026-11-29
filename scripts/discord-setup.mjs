@@ -106,6 +106,17 @@ function splitMessage(text, limit = 1900) {
   return chunks;
 }
 
+/** The next weekday (0 = Sunday) at the blueprint's UTC hour, so a re-run does not pile up past events. */
+function nextOccurrence(event) {
+  const now = new Date();
+  const start = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), event.hourUtc ?? 19, 0, 0),
+  );
+  start.setUTCDate(start.getUTCDate() + (((event.weekday ?? 6) - start.getUTCDay() + 7) % 7));
+  if (start.getTime() <= now.getTime()) start.setUTCDate(start.getUTCDate() + 7);
+  return start;
+}
+
 function validate() {
   const problems = [];
   const roleNames = new Set((BP.roles ?? []).map((role) => role.name));
@@ -174,6 +185,30 @@ function validate() {
       if (!channelNames.has(name)) problems.push(`onboarding: unknown default channel ${name}`);
     }
   }
+  for (const emoji of BP.emojis ?? []) {
+    if (!/^[A-Za-z0-9_]{2,32}$/.test(emoji.name ?? "")) {
+      problems.push(`emoji ${emoji.name}: 2-32 letters, digits or underscores`);
+    }
+    if (!emoji.file || !existsSync(join(BLUEPRINT_DIR, emoji.file))) {
+      problems.push(`emoji ${emoji.name}: no such file beside server.json`);
+    }
+  }
+  for (const rule of BP.autoMod ?? []) {
+    if (!rule.name) problems.push("auto-mod rule without a name");
+    if (rule.action?.alert && !channelNames.has(rule.action.alert)) {
+      problems.push(`auto-mod ${rule.name}: unknown alert channel ${rule.action.alert}`);
+    }
+    for (const role of rule.exemptRoles ?? []) {
+      if (!roleNames.has(role)) problems.push(`auto-mod ${rule.name}: unknown role ${role}`);
+    }
+    for (const name of rule.exemptChannels ?? []) {
+      if (!channelNames.has(name)) problems.push(`auto-mod ${rule.name}: unknown channel ${name}`);
+    }
+  }
+  if (BP.event) {
+    if (!BP.event.name) problems.push("event: a name is required");
+    if (!BP.event.location) problems.push("event: an external event needs a location");
+  }
   return problems;
 }
 
@@ -194,7 +229,7 @@ function printPlan() {
   }
   for (const message of BP.messages ?? []) {
     const chunks = splitMessage(message.content).length;
-    console.log(`\nPost in #${message.channel}: ${message.content.length} chars → ${chunks} message(s)`);
+    console.log(`\nPost in #${message.channel}: ${message.content.length} chars → ${chunks} message(s)${message.pin ? " (vastgepind)" : ""}`);
   }
   if (BP.onboarding) {
     console.log(`\nOnboarding (${BP.onboarding.mode ?? "default"}, default: ${(BP.onboarding.defaultChannels ?? []).join(", ")})`);
@@ -203,8 +238,11 @@ function printPlan() {
     }
   }
   for (const webhook of BP.webhooks ?? []) {
-    console.log(`Webhook "${webhook.name}" in #${webhook.channel}: url opgeslagen in .env.local als DISCORD_GITHUB_WEBHOOK_URL`);
+    console.log(`Webhook "${webhook.name}" in #${webhook.channel}: url opgeslagen in .env.local als ${webhook.env ?? "DISCORD_GITHUB_WEBHOOK_URL"}`);
   }
+  if ((BP.emojis ?? []).length) console.log(`\nEmoji:  ${BP.emojis.map((emoji) => `:${emoji.name}:`).join(" ")}`);
+  if ((BP.autoMod ?? []).length) console.log(`Auto-mod: ${BP.autoMod.map((rule) => rule.name).join(" / ")}`);
+  if (BP.event) console.log(`Event:  ${BP.event.name} (weekday ${BP.event.weekday}, ${BP.event.hourUtc}:00Z)`);
   console.log(`\nInvite: #${BP.invite?.channel ?? "-"} (never expires)`);
   console.log("Dry run: nothing was sent.");
 }
@@ -383,10 +421,17 @@ async function main() {
   const me = await api("GET", "/users/@me");
   console.log(`Building "${guild.name}" (${guildId}) as ${me.username}.`);
 
-  if (BP.icon) {
-    await step(`icon (${BP.icon})`, async () => {
-      await api("PATCH", `/guilds/${guildId}`, { icon: iconDataUri(BP.icon) });
-      return "uploaded";
+  const guildPatch = {};
+  if (BP.icon) guildPatch.icon = iconDataUri(BP.icon);
+  // 0 = every message, 1 = only mentions: a quiet default keeps the public channels readable.
+  if (BP.guildSettings?.defaultMessageNotifications) {
+    guildPatch.default_message_notifications =
+      BP.guildSettings.defaultMessageNotifications === "onlyMentions" ? 1 : 0;
+  }
+  if (Object.keys(guildPatch).length) {
+    await step(BP.icon ? `icon (${BP.icon})` : "guild settings", async () => {
+      await api("PATCH", `/guilds/${guildId}`, guildPatch);
+      return Object.keys(guildPatch).join(", ");
     });
   }
 
@@ -423,10 +468,22 @@ async function main() {
   const byName = (name, type) => channels.find((channel) => channel.name === name && channel.type === type);
 
   for (const category of BP.categories ?? []) {
-    let parent = byName(category.name, 4);
+    const order = (BP.categories ?? []).indexOf(category);
+    // A renamed category is found by its previous name and patched, never duplicated.
+    let parent = channels.find(
+      (channel) =>
+        channel.type === 4 && (channel.name === category.name || (category.previous ?? []).includes(channel.name)),
+    );
     await step(`category ${category.name}`, async () => {
-      if (parent) return "exists";
-      parent = await api("POST", `/guilds/${guildId}/channels`, { name: category.name, type: 4, position: channels.length });
+      if (parent) {
+        // The pictogram lives in the name and the order lives in the position, so both are sent:
+        // a category matched by its previous name would otherwise keep the old label.
+        const saved = await api("PATCH", `/channels/${parent.id}`, { name: category.name, position: order });
+        channels[channels.findIndex((entry) => entry.id === saved.id)] = saved;
+        parent = saved;
+        return "updated";
+      }
+      parent = await api("POST", `/guilds/${guildId}/channels`, { name: category.name, type: 4, position: order });
       channels.push(parent);
       return "created";
     });
@@ -445,14 +502,20 @@ async function main() {
         if (channel.slowmode) body.rate_limit_per_user = channel.slowmode;
         if (channel.type === "forum") body.available_tags = (channel.tags ?? []).map((name) => ({ name }));
 
-        const existing = byName(channel.name, type);
+        // A pictogram added to a channel name arrives as a rename: match the previous name so the
+        // run patches that channel instead of creating a second one beside it.
+        const existing =
+          byName(channel.name, type) ??
+          channels.find((entry) => entry.type === type && (channel.previous ?? []).includes(entry.name));
         // A channel's type is fixed at creation; sending it back on a PATCH is rejected.
         const patch = { ...body };
         delete patch.type;
         const saved = existing
           ? await api("PATCH", `/channels/${existing.id}`, patch)
           : await api("POST", `/guilds/${guildId}/channels`, body);
-        if (!existing) channels.push(saved);
+        // Keep the local list on the new name, or the lookups later in the run miss the channel.
+        if (existing) channels[channels.findIndex((entry) => entry.id === saved.id)] = saved;
+        else channels.push(saved);
         if (existing) return "updated";
         return "created";
       });
@@ -466,10 +529,16 @@ async function main() {
       const recent = await api("GET", `/channels/${channel.id}/messages?limit=50`);
       if (recent.some((entry) => entry.author?.id === me.id)) return "already posted, skipped";
       const chunks = splitMessage(message.content);
+      const created = [];
       for (const chunk of chunks) {
-        await api("POST", `/channels/${channel.id}/messages`, { content: chunk, allowed_mentions: { parse: [] } });
+        const posted = await api("POST", `/channels/${channel.id}/messages`, { content: chunk, allowed_mentions: { parse: [] } });
+        created.push(posted.id);
       }
-      return `${chunks.length} message(s)`;
+      // A pinned guide is the point of the channel; pinning needs Manage Messages, which the bot has.
+      if (message.pin) {
+        for (const id of created) await api("PUT", `/channels/${channel.id}/pins/${id}`);
+      }
+      return `${chunks.length} message(s)${message.pin ? ", pinned" : ""}`;
     });
   }
 
@@ -496,6 +565,58 @@ async function main() {
     });
   }
 
+  for (const def of BP.emojis ?? []) {
+    await step(`emoji :${def.name}:`, async () => {
+      const existing = await api("GET", `/guilds/${guildId}/emojis`);
+      if (existing.some((emoji) => emoji.name === def.name)) return "exists";
+      await api("POST", `/guilds/${guildId}/emojis`, { name: def.name, image: iconDataUri(def.file) });
+      return "uploaded";
+    });
+  }
+
+  for (const rule of BP.autoMod ?? []) {
+    await step(`auto-mod "${rule.name}"`, async () => {
+      const rules = await api("GET", `/guilds/${guildId}/auto-moderation/rules`);
+      if (rules.some((entry) => entry.name === rule.name)) return "exists";
+      const alert = rule.action?.alert ? channels.find((entry) => entry.name === rule.action.alert) : null;
+      const exemptChannels = (rule.exemptChannels ?? [])
+        .map((name) => channels.find((entry) => entry.name === name)?.id)
+        .filter(Boolean);
+      await api("POST", `/guilds/${guildId}/auto-moderation/rules`, {
+        name: rule.name,
+        event_type: 1,
+        trigger_type: 1,
+        trigger_metadata: { keyword_filter: [], regex_patterns: rule.regex ?? [], allow_list: [] },
+        actions: [{ type: 1 }, ...(alert ? [{ type: 2, metadata: { channel_id: alert.id } }] : [])],
+        enabled: true,
+        exempt_roles: (rule.exemptRoles ?? []).map((name) => roleIds.get(name)).filter(Boolean),
+        exempt_channels: exemptChannels,
+      });
+      return "created";
+    });
+  }
+
+  if (BP.event) {
+    await step(`event "${BP.event.name}"`, async () => {
+      const events = await api("GET", `/guilds/${guildId}/scheduled-events`);
+      const upcoming = events.some(
+        (entry) => entry.name === BP.event.name && new Date(entry.scheduled_start_time).getTime() > Date.now(),
+      );
+      if (upcoming) return "already scheduled";
+      const start = nextOccurrence(BP.event);
+      await api("POST", `/guilds/${guildId}/scheduled-events`, {
+        name: BP.event.name,
+        description: BP.event.description ?? "",
+        privacy_level: 2,
+        scheduled_start_time: start.toISOString(),
+        scheduled_end_time: new Date(start.getTime() + (BP.event.hours ?? 2) * 3600_000).toISOString(),
+        entity_type: 3,
+        entity_metadata: { location: BP.event.location },
+      });
+      return `scheduled ${start.toISOString().slice(0, 16).replace("T", " ")}Z`;
+    });
+  }
+
   for (const def of BP.webhooks ?? []) {
     await step(`webhook "${def.name}" in #${def.channel}`, async () => {
       const channel = channels.find((entry) => entry.name === def.channel);
@@ -505,11 +626,13 @@ async function main() {
       const usable = hooks.find((hook) => hook.name === def.name && hook.token);
       const hook = usable ?? (await api("POST", `/channels/${channel.id}/webhooks`, { name: def.name }));
       const url = `https://discord.com/api/webhooks/${hook.id}/${hook.token}`;
-      storeEnvValue("DISCORD_GITHUB_WEBHOOK_URL", url);
+      // Each webhook gets its own env key so the repo can hold a separate secret per channel.
+      const envKey = def.env ?? "DISCORD_GITHUB_WEBHOOK_URL";
+      storeEnvValue(envKey, url);
       // Prove the URL can post, then remove the probe so the channel stays clean.
-      const probe = await webhookCall("POST", hook.id, hook.token, "?wait=true", { content: "GitHub-koppeling getest." });
+      const probe = await webhookCall("POST", hook.id, hook.token, "?wait=true", { content: "Koppeling getest." });
       if (probe?.id) await webhookCall("DELETE", hook.id, hook.token, `/messages/${probe.id}`);
-      return "url in .env.local, testbericht geplaatst en verwijderd";
+      return `url in .env.local als ${envKey}, testbericht geplaatst en verwijderd`;
     });
   }
 
