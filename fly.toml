@@ -1,0 +1,30 @@
+# Fly.io: an always-on Machine that only holds the Discord gateway connection.
+#   fly launch --no-deploy --copy-config   (first time)
+#   fly secrets set DISCORD_BOT_TOKEN=… HONEYPOT_CHANNEL_ID=… HONEYPOT_GUILD_ID=…
+#   fly deploy
+# The Free plan's $5 a month covers a shared-cpu-1x/256MB Machine running all month (~$2.28 in ams).
+
+app = "pandemic-evolved-honeypot"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  # The trap channel and its guild; the ids keep the bot independent of channel renames.
+  HONEYPOT_CHANNEL_ID = "1576679502078287923"
+  HONEYPOT_GUILD_ID = "1576645162602340522"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+# The bot only makes outbound connections: no service, no port, no health check. `always` is the
+# policy for an always-on app without services, so a host reboot or a clean exit still restarts it.
+[[restart]]
+  policy = "always"
+
+# One instance only: a second gateway connection would soft-ban twice and race the counter.
+[deploy]
+  strategy = "immediate"
