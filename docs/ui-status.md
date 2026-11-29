@@ -296,8 +296,11 @@ en de selectie, en geen schaduw, glas of gloed.
   blijft terwijl de briefing eronder scrolt. De kaart rechts is dezelfde `MapView` met dezelfde
   oceaan, hetzelfde reliëf en dezelfde kust; voor de briefing zijn alleen de verkeerslanes uit
   (`.setup-map .traffic`) en is de kust één stap lichter (`#39434f`), omdat de plaat hier op ~600px
-  staat en de haarlijn van de run anders wegvalt. Hoveren kleurt het land koper: hier is de klik een
-  keuze, geen dossier.
+    staat en de haarlijn van de run anders wegvalt. Hoveren kleurt het land koper: hier is de klik een keuze,
+  geen dossier. De landenlijst in de sticky voet is dezelfde ingang: de gekozen country gaat als
+  `preview` naar de kaart, zodat hij dezelfde ring krijgt als onder de muis en de camera er met een
+  `flyTo` naartoe loopt; de muis wint zolang hij boven de kaart hangt, en `mouseout` geeft de ring
+  terug aan de lijst (`src/mapFocus.ts`).
 - **Theatre-chrome** — `.tc-card`, de layout-/view-toggles, de speed-chips en de intel-pil zijn één
   matte kaart: `--panel`, `1px solid var(--line)`, `--radius`, geen schaduw of doorkijk.
   `tc-strain-meta` en `tc-door-label` staan op de 11px-vloer. De RESPONSE-strip houdt zijn hiërarchie

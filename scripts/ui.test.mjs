@@ -215,6 +215,78 @@ test("a run starts from the country list while the map is still coming up", () =
   assert.equal(state.regions.usa.infected, 0, "and not in the region a missing origin used to fall back to");
 });
 
+/**
+ * The list and the plate are one choice. A player who browses the country list has to see what a
+ * player hovering the map sees — the same ring on the same country, and the camera walking to the
+ * same coordinates — otherwise the list is a form field beside a map that ignores it. `MapView`
+ * renders from these two rules, so holding the rules is what keeps the two doors identical.
+ */
+test("a country picked in the list lights the ring a click on the map lights", () => {
+  const fromList = ui.mapHighlight({ selected: null, hover: null, preview: "japan" });
+  const fromMap = ui.mapHighlight({ selected: null, hover: "japan", preview: null });
+  assert.equal(fromList, "japan", "the list's country is the highlighted one");
+  assert.equal(fromList, fromMap, "both doors must leave the plate in the same state");
+  assert.deepEqual(
+    ui.cameraTargetFor(fromList),
+    ui.REGION_LONLAT.japan,
+    "and the camera walks to that country's own coordinates",
+  );
+  assert.deepEqual(
+    ui.cameraTargetFor(fromList),
+    ui.cameraTargetFor(fromMap),
+    "the list and the pointer ask for the same camera move",
+  );
+});
+
+test("the pointer wins over the list, and hands the ring back when it leaves", () => {
+  assert.equal(
+    ui.mapHighlight({ selected: null, hover: "brazil", preview: "japan" }),
+    "brazil",
+    "hovering another country still moves the ring",
+  );
+  // MapLibre's mouseout clears the pointer: that is what lets the list's country be lit again.
+  assert.equal(
+    ui.mapHighlight({ selected: null, hover: null, preview: "japan" }),
+    "japan",
+    "moving off the plate returns the ring to the list's choice",
+  );
+});
+
+test("the country already picked is not ringed a second time", () => {
+  assert.equal(ui.mapHighlight({ selected: "japan", hover: null, preview: "japan" }), null);
+  assert.equal(
+    ui.mapHighlight({ selected: "japan", hover: "brazil", preview: "japan" }),
+    "brazil",
+    "a different country under the pointer is still called out",
+  );
+});
+
+test("the camera zoom leaves room to centre the country, edge included", () => {
+  // MapLibre keeps the plate inside maxBounds. At the pick zoom a country near the dateline cannot
+  // be centred, and picking Japan landed on central China; the zoom has to narrow until it can.
+  const plate = { width: 968, west: -179, east: 179.5 };
+  const japanLon = ui.cameraTargetFor("japan")[0];
+  const japan = ui.focusZoomFor({ ...plate, lon: japanLon });
+  const brazil = ui.focusZoomFor({ ...plate, lon: 0 });
+  assert.ok(japan > ui.PICK_ZOOM, `Japan needs a narrower view than ${ui.PICK_ZOOM}, got ${japan}`);
+  assert.equal(brazil, ui.PICK_ZOOM, "a country in the middle of the world keeps the pick zoom");
+  // Whatever zoom it asks for, the visible half-width has to fit the room the country leaves.
+  const visibleHalfWidth = (968 * 360) / (512 * 2 ** japan) / 2;
+  assert.ok(
+    visibleHalfWidth <= plate.east - japanLon + 0.5,
+    `Japan's view reaches ${visibleHalfWidth.toFixed(1)}° from its centre, past the ${(plate.east - japanLon).toFixed(1)}° it has`,
+  );
+  assert.ok(ui.focusZoomFor({ ...plate, lon: 179.5 }) <= 5, "a country pinned to the edge is capped, not absurd");
+});
+
+test("every country in the list has somewhere for the camera to go", () => {
+  for (const region of REGIONS) {
+    assert.ok(ui.cameraTargetFor(region.id), `${region.id} is in the list but has no lon/lat`);
+  }
+  assert.equal(ui.cameraTargetFor(null), null);
+  assert.equal(ui.cameraTargetFor("not-a-region"), null);
+});
+
 test("the tactical palette is frozen: matte tokens in, neon out", () => {
   // The surface is a decision, not a mood: the palette is the contract every screen was redesigned
   // against, and a token that drifts (or a cyberpunk green/cyan creeping back in) should fail here

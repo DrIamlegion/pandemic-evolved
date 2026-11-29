@@ -11,6 +11,7 @@ import { fmtCount } from "../game/format";
 import { everInfected } from "../game/sim";
 import { ROUTES, routeDuration, routeIntensity, routePoints, routeSpan, routeVertices } from "../game/traffic";
 import type { Bubble, FieldSample, RegionDef, RegionState } from "../game/types";
+import { cameraTargetFor, focusZoomFor, mapHighlight } from "../mapFocus";
 import { tooltipLines } from "../tooltipLines";
 import { useReducedMotion } from "../useReducedMotion";
 
@@ -22,6 +23,30 @@ const WORLD_CENTER: [number, number] = [0.25, 13.75];
 const WORLD_ZOOM = 0.7;
 /** How long the plate waits for a frame before it says the render is paused rather than loading. */
 const MAP_STALL_MS = 2000;
+
+/**
+ * Walk the camera to a country. Both ways into a choice — a click on the plate and the setup's list —
+ * go through this, so the two cannot frame the country differently; `focusZoomFor` keeps the pick
+ * beside the middle of no map, which is what MapLibre's `maxBounds` does to an edge country.
+ */
+function flyToRegion(map: MapLibreMap, region: string, reducedMotion: boolean) {
+  const point = cameraTargetFor(region);
+  if (!point) return;
+  map.flyTo({
+    center: point as LngLatLike,
+    zoom: Math.max(
+      focusZoomFor({
+        lon: point[0],
+        width: map.getContainer().clientWidth,
+        west: WORLD_BOUNDS[0][0],
+        east: WORLD_BOUNDS[1][0],
+      }),
+      map.getZoom(),
+    ),
+    duration: reducedMotion ? 0 : 850,
+    essential: true,
+  });
+}
 
 interface BorderProps {
   name: string;
@@ -816,6 +841,11 @@ interface Props {
   cure?: number;
   /** The world's built research capacity, 0-100; a collapsed programme thins the lab net. */
   researchCapacity?: number;
+  /**
+   * The country the setup's list is pointing at. It rings as if the pointer were on it, and a change
+   * walks the camera there — the feedback a click on that country gives, without a pointer.
+   */
+  preview?: string | null;
   onSelect: (id: string) => void;
   onBubble?: (id: number) => void;
 }
@@ -832,6 +862,7 @@ export function MapView({
   day,
   cure,
   researchCapacity,
+  preview,
   onSelect,
   onBubble,
 }: Props) {
@@ -870,6 +901,8 @@ export function MapView({
   // A fixture-provided origin is not a camera request: the first view must stay
   // at the whole-world plate. Only a region picked from this map asks for a fly-to.
   const focusOnSelectRef = useRef(false);
+  // The last country the setup list walked the camera to, so a re-render does not re-fly there.
+  const appliedPreviewRef = useRef<string | null>(null);
   const chooseRegion = (id: string) => {
     focusOnSelectRef.current = true;
     onSelectRef.current(id);
@@ -977,6 +1010,8 @@ export function MapView({
       observer.disconnect();
       map?.remove();
       mapRef.current = null;
+      // A rebuilt plate comes back at the world view, so the list's country may fly again.
+      appliedPreviewRef.current = null;
       setMapReady(false);
     };
   }, [tabVisible]);
@@ -1020,7 +1055,15 @@ export function MapView({
       });
     };
 
+    // Leaving the plate hands the ring back to whatever else is pointing at a country (the setup
+    // list); a pointer that has walked off the canvas is no longer hovering anything.
+    const onLeave = () => {
+      setHover(null);
+      map.getCanvas().style.cursor = "";
+    };
+
     map.on("mousemove", onHover);
+    map.on("mouseout", onLeave);
     map.on("click", onClick);
     map.on("move", schedule);
     map.on("zoom", schedule);
@@ -1032,6 +1075,7 @@ export function MapView({
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       map.off("mousemove", onHover);
+      map.off("mouseout", onLeave);
       map.off("click", onClick);
       map.off("move", schedule);
       map.off("zoom", schedule);
@@ -1050,6 +1094,9 @@ export function MapView({
   }, [states, day, mode, mapReady]);
 
   const focusRegion = mode === "game" ? (selected ?? hover) : null;
+  // One ring for both ways into the same choice: the country under the pointer, or the one the
+  // setup list is on while the pointer is elsewhere. `mapHighlight` owns that precedence.
+  const litRegion = mapHighlight({ selected, hover, preview: preview ?? null });
   const openLanes = useMemo(
     () =>
       LANES.filter(
@@ -1131,8 +1178,8 @@ export function MapView({
     const selectedFilter = selected
       ? (["==", ["get", "region"], selected] as const)
       : (["==", ["get", "region"], "__none__"] as const);
-    const hoverFilter = hover && hover !== selected
-      ? (["==", ["get", "region"], hover] as const)
+    const hoverFilter = litRegion
+      ? (["==", ["get", "region"], litRegion] as const)
       : (["==", ["get", "region"], "__none__"] as const);
     const sealed = states
       ? Object.keys(states).filter((id) => states[id]?.bordersClosed)
@@ -1143,7 +1190,7 @@ export function MapView({
     map.setFilter("borders-selected", selectedFilter as never);
     map.setFilter("borders-hover", hoverFilter as never);
     map.setFilter("borders-sealed", sealedFilter as never);
-  }, [selected, hover, states, day, mapReady]);
+  }, [selected, litRegion, states, day, mapReady]);
 
   // Selecting a region is also the camera's cue: move the flat map over it
   // without throwing away the user's current zoom. Only a map selection
@@ -1155,16 +1202,24 @@ export function MapView({
     }
     if (!focusOnSelectRef.current) return;
     focusOnSelectRef.current = false;
-    const point = REGION_LONLAT[selected];
     const map = mapRef.current;
-    if (!map || !point) return;
-    map.flyTo({
-      center: point as LngLatLike,
-      zoom: Math.max(2.35, map.getZoom()),
-      duration: reducedMotion ? 0 : 850,
-      essential: true,
-    });
+    if (!map) return;
+    flyToRegion(map, selected, reducedMotion);
   }, [selected, mapReady, reducedMotion]);
+
+  // The setup list is a camera cue too: browsing the country list walks the plate to each country,
+  // the same motion a click on that country gives. It waits for the map to exist, so a pick made
+  // while the globe is still coming up is honoured the moment it arrives.
+  useEffect(() => {
+    if (!mapReady) return;
+    const next = preview ?? null;
+    if (next === appliedPreviewRef.current) return;
+    appliedPreviewRef.current = next;
+    if (!next) return;
+    const map = mapRef.current;
+    if (!map) return;
+    flyToRegion(map, next, reducedMotion);
+  }, [preview, mapReady, reducedMotion]);
 
   // Ambient traffic: twelve quiet blips moving along open air/sea lanes. A lane whose
   // endpoint closes its border drops out of openLanes, so its blip disappears at once.
@@ -1372,7 +1427,7 @@ export function MapView({
   // world overview, every region can carry its label. At the overview only the
   // active places are named, so the plate stays readable.
   const labelIds = Object.keys(REGION_LONLAT).filter(
-    (id) => id === selected || id === hover || id === origin || zoom >= 1.65,
+    (id) => id === selected || id === litRegion || id === origin || zoom >= 1.65,
   );
   const bubbleByRegion = new Map((bubbles ?? []).map((bubble) => [bubble.regionId, bubble]));
   const standaloneBubbles = (bubbles ?? []).filter((bubble) => !labelIds.includes(bubble.regionId));
@@ -1390,6 +1445,7 @@ export function MapView({
     <div
       className="map-svg"
       data-view={mapReady ? "maplibre" : "loading"}
+      data-focus={litRegion ?? undefined}
       role="group"
       aria-label="World map of infection. Press Tab to enter the map, arrow keys to move between regions, Enter to open one."
     >
@@ -1487,7 +1543,7 @@ export function MapView({
               <button
                 type="button"
                 className={`region-label${id === selected ? " is-selected" : ""}${
-                  id === hover ? " is-hover" : ""
+                  id === litRegion ? " is-hover" : ""
                 }`}
                 onClick={() => chooseRegion(id)}
                 onMouseEnter={() => setHover(id)}

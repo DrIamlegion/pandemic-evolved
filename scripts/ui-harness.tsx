@@ -7,6 +7,10 @@ import { defaultManifesto } from "../src/game/manifesto";
 import { TheatreChrome } from "../src/components/TheatreChrome";
 import { startGame, stepDay, totals } from "../src/game/sim";
 import type { GameState } from "../src/game/types";
+// The plate's highlight rule, exported so the suite can hold the country list to the same state the
+// pointer produces without a browser or a WebGL canvas.
+export { PICK_ZOOM, cameraTargetFor, focusZoomFor, mapHighlight } from "../src/mapFocus";
+export { REGION_LONLAT } from "../src/game/map";
 
 /**
  * The two screens the cure mode touched, mounted as real React: the rail in both chairs, and the

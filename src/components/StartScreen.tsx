@@ -528,7 +528,17 @@ export function StartScreen({
         </div>
 
         <div className="setup-map">
-          <MapView states={null} selected={null} origin={origin} mode="setup" onSelect={setOrigin} />
+          {/* The list and the plate are one choice: the country picked below is handed to the map
+              as its preview, so it rings and the camera walks there instead of the list being a
+              form field beside a map that only answers a pointer. */}
+          <MapView
+            states={null}
+            selected={null}
+            origin={origin}
+            preview={origin}
+            mode="setup"
+            onSelect={setOrigin}
+          />
           <div className="origin-hint">
             {origin ? (
               <>
