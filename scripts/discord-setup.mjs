@@ -204,6 +204,12 @@ function validate() {
     for (const name of rule.exemptChannels ?? []) {
       if (!channelNames.has(name)) problems.push(`auto-mod ${rule.name}: unknown channel ${name}`);
     }
+    if (rule.exemptChannelsExcept && !channelNames.has(rule.exemptChannelsExcept)) {
+      problems.push(`auto-mod ${rule.name}: unknown channel ${rule.exemptChannelsExcept}`);
+    }
+    if (rule.timeoutSeconds !== undefined && (rule.timeoutSeconds < 1 || rule.timeoutSeconds > 2419200)) {
+      problems.push(`auto-mod ${rule.name}: a timeout is 1–2419200 seconds`);
+    }
   }
   if (BP.event) {
     if (!BP.event.name) problems.push("event: a name is required");
@@ -589,15 +595,30 @@ async function main() {
       const rules = await api("GET", `/guilds/${guildId}/auto-moderation/rules`);
       if (rules.some((entry) => entry.name === rule.name)) return "exists";
       const alert = rule.action?.alert ? channels.find((entry) => entry.name === rule.action.alert) : null;
-      const exemptChannels = (rule.exemptChannels ?? [])
-        .map((name) => channels.find((entry) => entry.name === name)?.id)
-        .filter(Boolean);
+      // A rule either blocks the message (the default) or only times its author out, which leaves the
+      // message in place for the honeypot sweep to act on.
+      const actions = [
+        rule.timeoutSeconds
+          ? { type: 3, metadata: { duration_seconds: rule.timeoutSeconds } }
+          : { type: 1, metadata: {} },
+        ...(alert ? [{ type: 2, metadata: { channel_id: alert.id } }] : []),
+      ];
+      // `exemptChannelsExcept` scopes a rule to one channel by exempting every other one: AutoMod has
+      // no include list, only exemptions.
+      const only = rule.exemptChannelsExcept
+        ? channels.find((entry) => entry.name === rule.exemptChannelsExcept)?.id
+        : null;
+      const exemptChannels = only
+        ? channels.filter((entry) => entry.type !== 4 && entry.id !== only).map((entry) => entry.id)
+        : (rule.exemptChannels ?? [])
+            .map((name) => channels.find((entry) => entry.name === name)?.id)
+            .filter(Boolean);
       await api("POST", `/guilds/${guildId}/auto-moderation/rules`, {
         name: rule.name,
         event_type: 1,
         trigger_type: 1,
         trigger_metadata: { keyword_filter: [], regex_patterns: rule.regex ?? [], allow_list: [] },
-        actions: [{ type: 1 }, ...(alert ? [{ type: 2, metadata: { channel_id: alert.id } }] : [])],
+        actions,
         enabled: true,
         exempt_roles: (rule.exemptRoles ?? []).map((name) => roleIds.get(name)).filter(Boolean),
         exempt_channels: exemptChannels,
