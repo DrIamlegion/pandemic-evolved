@@ -5,12 +5,21 @@
   // Workers Free allows cron triggers down to one field-minute, five per account, no card.
   "compatibility_date": "2026-11-28",
   "triggers": {
-    "crons": ["* * * * *"],
+    // The trap every minute; the daily seed at 00:00 UTC. Both fit the free plan's five crons.
+    "crons": ["* * * * *", "0 0 * * *"],
   },
   "vars": {
     // The trap channel in 🌍 THE OUTBREAK and the guild both other sweeps already use.
     "HONEYPOT_CHANNEL_ID": "1576679502078287923",
     "HONEYPOT_GUILD_ID": "1576645162602340522",
+    // 📅-daily-seed: the 00:00 UTC post.
+    "DAILY_SEED_CHANNEL_ID": "1576651283618595047",
+    // 🧬-seeds-and-runs (a forum) and its "Bug" tag, for /bug.
+    "SEEDS_FORUM_CHANNEL_ID": "1576651282112839840",
+    "SEEDS_BUG_TAG_ID": "1576681004968448229",
+    // The application's public key, from the Developer Portal (General Information). Public by
+    // definition: it verifies Discord's signatures and cannot sign anything.
+    "DISCORD_PUBLIC_KEY": "3da6363dd36d2ce4f08486d5a61e6a5608553be0169799298cfdac0dec163c23",
   },
   "observability": {
     "enabled": true,
