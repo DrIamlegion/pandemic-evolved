@@ -25,6 +25,14 @@ dist
 # Screenshots taken for review in the root; the real assets live in `public/`.
 /*.png
 
+# Honeypot runtime leftovers from `scripts/install-honeypot-task.ps1`. The counter that must travel
+# between runs is `discord/honeypot-state.json` and stays tracked; these two are this desk's only.
+.honeypot.log
+.honeypot-state.json
+
+# Wrangler's scratch bundles from local `wrangler deploy` runs.
+.wrangler/
+
 # Editor and OS noise.
 .DS_Store
 Thumbs.db
