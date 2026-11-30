@@ -26,8 +26,9 @@ const MAP_STALL_MS = 2000;
 
 /**
  * Walk the camera to a country. Both ways into a choice — a click on the plate and the setup's list —
- * go through this, so the two cannot frame the country differently; `focusZoomFor` keeps the pick
- * beside the middle of no map, which is what MapLibre's `maxBounds` does to an edge country.
+ * go through this, so the two cannot frame the country differently. `focusZoomFor` picks the zoom:
+ * MapLibre keeps the plate inside `maxBounds`, and at the pick zoom an edge country cannot be
+ * centred, so the view has to narrow until it can be.
  */
 function flyToRegion(map: MapLibreMap, region: string, reducedMotion: boolean) {
   const point = cameraTargetFor(region);
