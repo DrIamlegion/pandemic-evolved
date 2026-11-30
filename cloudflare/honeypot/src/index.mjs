@@ -7,7 +7,7 @@
  *   2. collect the non-bot authors who posted there,
  *   3. delete what is still in the trap, then soft-ban them (ban with `delete_message_seconds`,
  *      immediately followed by an unban) unless they hold a staff role,
- *   4. edit the pinned message once with the new count.
+ *   4. read the pin again and add this run's bans to the count it finds.
  *
  * The pinned message is the only state, so an invocation cannot lose the count to a cold start and a
  * missed minute costs nothing. The warning text is byte-identical to the Node script's, because the
@@ -21,14 +21,23 @@ const API = "https://discord.com/api/v10";
 const BAN_DELETE_SECONDS = 3600;
 const STAFF_ROLE_NAMES = new Set(["Admin", "Moderator"]);
 const COUNTER_PATTERN = /Soft bans triggered:\**\s*(\d+)/;
+const RETRY_BACKOFF_MS = 400;
 
 // The free plan allows 50 subrequests per invocation. A run that reaches the cap leaves the rest of
 // the channel for the next minute instead of failing, and the cap keeps the sweep smaller than the
-// budget even with several offenders.
+// budget even with several offenders. A retry spends a subrequest like any other call, so the count
+// below is per attempt: a call that retries twice costs three.
 const SUBREQUEST_BUDGET = 44;
 const MAX_OFFENDERS = 8;
+// One offender costs a member lookup, a ban, an unban and a share of the closing pin read and edit;
+// every delete before the ban costs one more. Keeping this much in hand means a sweep can always
+// finish the work it started (ban, unban, pin) instead of dying on a 429 halfway through.
+const OFFENDER_RESERVE = 6;
+// A run has to end well inside its own minute. Two runs at once would both soft-ban and both count
+// the same offender, and the pin alone cannot tell them apart, so overflow waits for the next tick.
+const MAX_RUN_MS = 20_000;
 
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function isOn(value) {
   return value === true || ["1", "true", "yes", "on"].includes(String(value ?? "").toLowerCase());
@@ -37,8 +46,10 @@ function isOn(value) {
 function client(env) {
   let used = 0;
   async function call(method, path, body) {
-    used += 1;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
+      // Counted per attempt, not per call: a 429 or 5xx retry spends a real subrequest, and `left()`
+      // has to see it or the sweep keeps going on a budget it has already spent.
+      used += 1;
       let response;
       try {
         response = await fetch(`${API}${path}`, {
@@ -52,33 +63,22 @@ function client(env) {
         });
       } catch (error) {
         if (attempt === 3) throw error;
-        await sleep(400 * attempt);
+        await sleep(RETRY_BACKOFF_MS * attempt);
         continue;
       }
-      if (response.status === 429) {
-        // Discord already handled the limit for the invocation; a short retry is enough here because
-        // the next cron tick is only a minute away.
-        const wait = Math.min(Number(response.headers.get("retry-after") ?? "1") * 1000, 5000);
-        if (attempt === 3) throw new Error(`${method} ${path}: still rate limited`);
-        await sleep(wait);
-        continue;
-      }
-      if (response.status >= 500) {
-        if (attempt === 3) throw new Error(`${method} ${path} → ${response.status}`);
-        await sleep(400 * attempt);
+      if (response.status === 429 || response.status >= 500) {
+        if (attempt === 3) throw new Error(`${method} ${path} → ${response.status} after ${attempt} attempts`);
+        // A 429 names its own wait; a 5xx does not, and the next tick is only a minute away.
+        const retryAfter = Number(response.headers.get("retry-after") ?? "1") * 1000;
+        await sleep(response.status === 429 ? Math.min(retryAfter, 5000) : RETRY_BACKOFF_MS * attempt);
         continue;
       }
       const text = await response.text();
-      if (!response.ok) {
-        const error = new Error(`${method} ${path} → ${response.status} ${text.slice(0, 200)}`);
-        error.status = response.status;
-        throw error;
-      }
+      if (!response.ok) throw new Error(`${method} ${path} → ${response.status} ${text.slice(0, 200)}`);
       return text ? JSON.parse(text) : null;
     }
-    return null;
   }
-  return { call, used: () => used, left: () => SUBREQUEST_BUDGET - used };
+  return { call, left: () => SUBREQUEST_BUDGET - used };
 }
 
 /** Identical to `warningPayload()` in scripts/discord-honeypot.mjs, minus the mutable counter. */
@@ -122,8 +122,10 @@ async function sweep(env) {
   const tag = dry ? " [DRY-RUN]" : "";
   const log = (...args) => console.log(`${tag}`, ...args);
   const { call, left } = client(env);
+  const deadline = Date.now() + MAX_RUN_MS;
 
   const { messageId, count } = await readCounter(call, channelId);
+  const counter = count ?? 0;
   if (count === null) {
     // The setup script owns that message. Without it the sweep still protects the channel, but the
     // counter cannot be written, so say so instead of inventing a number.
@@ -142,32 +144,56 @@ async function sweep(env) {
   }
   if (offenders.size === 0) {
     log("sweep finished: the trap is empty");
-    return { swept: 0, count: count ?? 0 };
+    return { swept: 0, count: counter };
   }
 
   const roles = await call("GET", `/guilds/${guildId}/roles`).catch(() => []);
   const staffRoles = new Set((roles ?? []).filter((role) => STAFF_ROLE_NAMES.has(role.name)).map((role) => role.id));
 
+  const queue = [...offenders.values()];
   let swept = 0;
-  let counter = count ?? 0;
-  for (const { author, ids } of offenders.values()) {
-    if (swept >= MAX_OFFENDERS || left() < 6) {
-      // Leftovers are one cron tick away; stopping here is better than a 429 mid-ban.
-      log(`subrequest budget reached, leaving ${offenders.size - swept} offender(s) for the next run`);
+  for (let index = 0; index < queue.length; index += 1) {
+    const waiting = queue.length - index;
+    if (swept >= MAX_OFFENDERS) {
+      log(`stopping after ${MAX_OFFENDERS} offenders, ${waiting} left for the next run`);
       break;
     }
+    if (left() < OFFENDER_RESERVE) {
+      // Leftovers are one cron tick away; stopping here is better than a 429 mid-ban.
+      log(`subrequest budget reached, ${waiting} offender(s) left for the next run`);
+      break;
+    }
+    if (Date.now() > deadline) {
+      log(`run passed ${MAX_RUN_MS / 1000}s, ${waiting} offender(s) left for the next run`);
+      break;
+    }
+    const { author, ids } = queue[index];
     const who = `${author.username ?? author.id} (${author.id})`;
     const member = await call("GET", `/guilds/${guildId}/members/${author.id}`).catch(() => null);
     if (member?.roles?.some((id) => staffRoles.has(id))) {
       log(`${author.username} has a staff role, left alone`);
       continue;
     }
+    let deleted = 0;
     for (const id of ids) {
       if (dry) {
         log(`would delete message ${id}`);
         continue;
       }
-      await call("DELETE", `/channels/${channelId}/messages/${id}`).catch(() => {});
+      if (left() < OFFENDER_RESERVE) {
+        // The ban below deletes the last hour of messages itself, and the next tick re-reads the
+        // channel, so the rest is not lost by stopping here.
+        log(`subrequest budget reached, leaving ${ids.length - deleted} message(s) of ${who} for the next run`);
+        break;
+      }
+      try {
+        await call("DELETE", `/channels/${channelId}/messages/${id}`);
+        deleted += 1;
+      } catch (error) {
+        // Already gone, or the bot lost Manage Messages. The ban's own history sweep still covers the
+        // recent ones, so log the id instead of swallowing the failure.
+        log(`could not delete message ${id} of ${who}: ${error.message}`);
+      }
     }
     if (dry) {
       log(`would soft-ban ${who}`);
@@ -187,9 +213,8 @@ async function sweep(env) {
       // The ban stands, which is the worse half; a stuck ban is fixable by hand.
       log(`banned ${who} but could not unban: ${error.message}`);
     }
-    counter += 1;
     swept += 1;
-    log(`swept ${author.username ?? author.id} (${ids.length} message(s))`);
+    log(`swept ${author.username ?? author.id} (${deleted}/${ids.length} message(s) deleted)`);
   }
 
   if (swept === 0) {
@@ -197,16 +222,26 @@ async function sweep(env) {
     return { swept, count: counter };
   }
   if (dry) {
-    log(`would leave the counter at ${counter}`);
+    log(`would leave the counter at ${counter + swept}`);
     return { swept, count: counter, dry: true };
   }
-  if (messageId) {
-    await call("PATCH", `/channels/${channelId}/messages/${messageId}`, warningPayload(counter)).catch((error) => {
-      log(`could not edit the counter: ${error.message}`);
-    });
+  if (!messageId) {
+    log(`sweep finished: ${swept} offender(s), no pinned counter to update`);
+    return { swept, count: counter + swept };
   }
-  log(`sweep finished: ${swept} offender(s), counter ${counter}`);
-  return { swept, count: counter };
+  // The counter is read-modify-write over a message three programs can edit. Read it once more and
+  // add this run's bans to what is there now, so an edit made while this run was working is not
+  // overwritten by a total from the start of it.
+  const latest = await call("GET", `/channels/${channelId}/messages/${messageId}`).catch(() => null);
+  const total = (counterIn(latest ?? {}) ?? counter) + swept;
+  try {
+    await call("PATCH", `/channels/${channelId}/messages/${messageId}`, warningPayload(total));
+  } catch (error) {
+    log(`could not edit the counter: ${error.message}`);
+    return { swept, count: counter };
+  }
+  log(`sweep finished: ${swept} offender(s), counter ${total}`);
+  return { swept, count: total };
 }
 
 export default {
@@ -224,16 +259,8 @@ export default {
 
   // Nothing here needs an inbound request, but an unhandled fetch makes the Worker look broken in
   // the dashboard when someone opens its URL.
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname !== "/") return new Response("not found\n", { status: 404 });
-    return Response.json({
-      service: "pandemic-evolved honeypot sweep",
-      schedule: "every minute",
-      channel: env.HONEYPOT_CHANNEL_ID ?? null,
-      guild: env.HONEYPOT_GUILD_ID ?? null,
-      dryRun: isOn(env.DRY_RUN),
-    });
+  async fetch() {
+    return new Response("pandemic-evolved honeypot: one sweep a minute\n");
   },
 };
 
