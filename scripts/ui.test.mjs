@@ -238,6 +238,26 @@ test("a country picked in the list lights the ring a click on the map lights", (
   );
 });
 
+test("the plate's DOM names the country the list points at", () => {
+  // `data-focus` is the plate saying which country it is ringing. Nothing styles or handles it, so it
+  // is worth keeping only while something reads it: this holds the attribute to the same answer the
+  // rule gives a hover, so it cannot drift into decoration that lies about the plate.
+  for (const preview of ["japan", "brazil"]) {
+    const html = ui.renderSetupPlate(preview);
+    const focus = html.match(/class="map-svg"[^>]*data-focus="([^"]+)"/)?.[1] ?? null;
+    assert.equal(focus, preview, "the plate rings the country the list points at");
+    assert.equal(
+      focus,
+      ui.mapHighlight({ selected: null, hover: preview, preview: null }),
+      "and it is the answer a pointer on that country gives",
+    );
+  }
+  assert.ok(
+    !/data-focus/.test(ui.renderSetupPlate(null)),
+    "a plate with nothing pointing at it carries no focus",
+  );
+});
+
 test("the pointer wins over the list, and hands the ring back when it leaves", () => {
   assert.equal(
     ui.mapHighlight({ selected: null, hover: "brazil", preview: "japan" }),
@@ -374,4 +394,193 @@ test("the difficulty row keeps the disease's words and carries the world's own",
     assert.notEqual(cureBlurb, blurb, `${id} does not reuse the disease's line for the world`);
     assert.ok(!/cure research runs/i.test(cureBlurb), `${id} does not sell the response with the disease's clock`);
   }
+});
+
+/**
+ * The field report: the words a maintainer reads first, the card a player fills in, and its own
+ * close key. The card is the real component (static markup, no effects) and the formatter is read
+ * through the same bundle, because `src/` uses extensionless imports that node cannot load alone.
+ */
+const UA_CHROME =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+const UA_EDGE = `${UA_CHROME} Edg/141.0.0.0`;
+const UA_SAFARI =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+const UA_FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0";
+
+test("the browser summary names the browser and the OS, never the raw agent", () => {
+  const { browserSummary } = ui.bugReport;
+  assert.equal(browserSummary(UA_CHROME), "Chrome 141 on Windows");
+  // Edge and Opera both claim Chrome; the first token wins.
+  assert.equal(browserSummary(UA_EDGE), "Edge 141 on Windows");
+  assert.equal(browserSummary(UA_SAFARI), "Safari 18 on macOS");
+  assert.equal(browserSummary(UA_FIREFOX), "Firefox 132 on Linux");
+  assert.equal(browserSummary(""), "an unknown browser on an unknown OS");
+});
+
+test("the diagnostics describe the run and the tab, and nothing personal", () => {
+  const { diagnosticsLines } = ui.bugReport;
+  const st = ui.startFromOrigin("usa", 7);
+  const lines = diagnosticsLines({
+    st,
+    visibility: "hidden",
+    viewport: { width: 1440, height: 900 },
+    userAgent: UA_CHROME,
+  });
+  assert.ok(lines[0].startsWith("App: Pandemic: Evolved v1."), "the version leads");
+  assert.ok(lines.includes("Mode: Pathogen"), "the chair is named");
+  assert.ok(
+    lines.some((line) => line.includes(`seed ${st.seed}`) && line.includes(`day ${st.day}`)),
+    "the run is the seed and the day",
+  );
+  assert.ok(
+    lines.some((line) => line.includes("origin United States")),
+    "the origin is the country name",
+  );
+  assert.ok(lines.includes("Tab: hidden"), "the tab state travels");
+  assert.ok(lines.includes("Viewport: 1440×900"), "the viewport is exact");
+  assert.ok(lines.includes("Browser: Chrome 141 on Windows"), "the agent is summarised");
+  // The privacy rule: the strain name and the raw agent never appear in a report.
+  assert.ok(!lines.join("\n").includes("HARNESS"), "the player's strain name stays home");
+  assert.ok(!lines.join("\n").includes("Mozilla"), "the raw user agent stays home");
+});
+
+test("the setup screen still has diagnostics, and says so", () => {
+  const lines = ui.bugReport.diagnosticsLines({
+    st: null,
+    visibility: "visible",
+    viewport: { width: 800, height: 600 },
+    userAgent: UA_CHROME,
+  });
+  assert.ok(lines.includes("Mode: none — setup screen"));
+  assert.ok(!lines.some((line) => line.startsWith("Run:")), "there is no run to describe");
+});
+
+test("the clipboard block is the category, the words and the diagnostics", () => {
+  const text = ui.bugReport.bugReportMarkdown({
+    category: "audio",
+    description: "  Muting twice kills the music  ",
+    diagnostics: ["App: Pandemic: Evolved v1.1", "Viewport: 1440×900"],
+  });
+  assert.ok(text.startsWith("**BUG LOG // AUDIO / CONTROLS**"));
+  assert.ok(text.includes("Muting twice kills the music"), "the description is trimmed, not rewritten");
+  assert.ok(text.includes("- App: Pandemic: Evolved v1.1"));
+  assert.ok(text.includes("#bug-reports"), "the block says where it belongs");
+  assert.ok(!text.includes("\n\n\n"), "no run of blank lines");
+
+  const empty = ui.bugReport.bugReportMarkdown({ category: "other", description: "   ", diagnostics: [] });
+  assert.ok(empty.includes("(no description)"), "an empty report is still usable");
+});
+
+test("the issue title leads with the category and keeps the sentence short", () => {
+  const { bugReportTitle } = ui.bugReport;
+  assert.equal(
+    bugReportTitle({ category: "visual", description: "Map flickers" }),
+    "[Bug] Visual / Map: Map flickers",
+  );
+  const long = bugReportTitle({ category: "gameplay", description: "x".repeat(200) });
+  assert.ok(long.length < 90, "the title stays inside GitHub's comfort zone");
+  assert.ok(long.endsWith("…"));
+  assert.equal(bugReportTitle({ category: "other", description: "" }), "[Bug] Other");
+});
+
+test("the GitHub link carries the template, the title and the diagnostics", () => {
+  const { bugReportUrl, diagnosticsLines } = ui.bugReport;
+  const diagnostics = diagnosticsLines({
+    st: ui.startFromOrigin("usa", 7),
+    visibility: "visible",
+    viewport: { width: 1440, height: 900 },
+    userAgent: UA_CHROME,
+  });
+  const url = bugReportUrl({ category: "visual", description: "Rail jumps", diagnostics });
+  const parsed = new URL(url);
+  assert.equal(
+    parsed.origin + parsed.pathname,
+    "https://github.com/DrIamlegion/pandemic-evolved/issues/new",
+  );
+  assert.equal(parsed.searchParams.get("template"), "bug_report.yml");
+  assert.equal(parsed.searchParams.get("title"), "[Bug] Visual / Map: Rail jumps");
+  const body = parsed.searchParams.get("body");
+  assert.ok(body.includes("Rail jumps"));
+  assert.ok(body.includes("- App: Pandemic: Evolved v1.1"), "the body is the markdown block");
+});
+
+test("the outcome reads from the chair that was played", () => {
+  const { outcomeLabel } = ui.bugReport;
+  const st = ui.startFromOrigin("usa", 7);
+  st.phase = "won";
+  assert.equal(outcomeLabel(st), "OUTBREAK COMPLETE");
+  st.phase = "lost";
+  assert.equal(outcomeLabel(st), "HUMANITY SURVIVES");
+
+  st.mode = "cure";
+  st.phase = "lost";
+  st.ending = "cure";
+  assert.equal(outcomeLabel(st), "CURE HOLDS");
+  st.ending = "eradication";
+  assert.equal(outcomeLabel(st), "OUTBREAK ERADICATED");
+  st.phase = "won";
+  st.ending = "burnout";
+  assert.equal(outcomeLabel(st), "NOBODY ANSWERED");
+  st.ending = "collapse";
+  assert.equal(outcomeLabel(st), "THE PROGRAMME FAILED");
+});
+
+test("the after-action post names the run, its synergies and where to play it", () => {
+  const st = ui.startFromOrigin("usa", 7);
+  st.phase = "won";
+  const text = ui.bugReport.runSummaryMarkdown({
+    st,
+    gameUrl: "https://driamlegion.github.io/pandemic-evolved/",
+    synergies: ["Clotting + Necrosis", "Airborne + Waterborne"],
+  });
+  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.1**"));
+  assert.ok(text.includes("- Outcome: OUTBREAK COMPLETE"));
+  assert.ok(text.includes("- Chair: Bacteria · Normal"), "the pathogen and the difficulty");
+  assert.ok(text.includes(`- Origin: United States · ended day ${st.day}`));
+  assert.ok(text.includes(`- Seed: ${st.seed}`));
+  assert.ok(text.includes("- Synergies: Clotting + Necrosis · Airborne + Waterborne"));
+  assert.ok(text.includes("- Play: https://driamlegion.github.io/pandemic-evolved/"));
+
+  const bare = ui.bugReport.runSummaryMarkdown({
+    st: ui.startFromOrigin("usa", 7),
+    gameUrl: "",
+    synergies: [],
+  });
+  assert.ok(bare.includes("- Synergies: none this run"));
+});
+
+test("the report card offers four categories, the diagnostics and both exits", () => {
+  const st = ui.startFromOrigin("usa", 7);
+  const html = ui.renderBugReport(st);
+  for (const label of ["Visual / Map", "Gameplay / Balance", "Audio / Controls", "Other"]) {
+    assert.ok(html.includes(label), `${label} is one of the choices`);
+  }
+  assert.ok(html.includes("RUN DIAGNOSTICS"), "the card says what it will send");
+  assert.ok(html.includes(`seed ${st.seed}`), "the run travels with the report");
+  assert.ok(html.includes("<textarea"), "there is somewhere to describe it");
+  // The issue form: the repo's own template, with the title and body already filled in.
+  assert.match(
+    html,
+    /href="https:\/\/github\.com\/DrIamlegion\/pandemic-evolved\/issues\/new\?template=bug_report\.yml&amp;title=/,
+    "GitHub opens the bug form",
+  );
+  assert.ok(html.includes("https://discord.gg/u98XR5qXaf"), "and the community link is the invite");
+  assert.ok(html.includes("COPY REPORT FOR DISCORD"), "the clipboard path is on the card");
+});
+
+test("the report card has no run on the setup screen, and says so", () => {
+  const html = ui.renderBugReport(null);
+  assert.ok(html.includes("Mode: none — setup screen"));
+  assert.ok(!html.includes("seed undefined"));
+});
+
+test("Escape closes the report card, and nothing else does", () => {
+  let closed = 0;
+  const press = (key) => ({ key, preventDefault() {}, stopPropagation() {} });
+  assert.equal(ui.handleDialogKey(press("Escape"), () => closed++), true);
+  assert.equal(closed, 1, "Esc is the close key");
+  assert.equal(ui.handleDialogKey(press("Enter"), () => closed++), false);
+  assert.equal(ui.handleDialogKey(press("?"), () => closed++), false);
+  assert.equal(closed, 1, "typing is not a close");
 });

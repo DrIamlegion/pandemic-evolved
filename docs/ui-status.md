@@ -1,6 +1,6 @@
 # pandemic-evolved — UI-status
 
-*Schermen, componenten, stijl en de scheiding tussen simulatie en beeld. Status per 29 november 2026 — **v1.0 Release Ready**.*
+*Schermen, componenten, stijl en de scheiding tussen simulatie en beeld. Status per 30 november 2026 — **v1.1** (veldrapport en de twee deuren naar de community, zie §10).*
 
 Dit document beschrijft de gebruikersinterface van het spel: welke schermen er zijn en hoe `App.tsx`
 ertussen schakelt, wat elk component doet en welke staat het uit `src/game/` leest, hoe de lay-out en
@@ -94,13 +94,13 @@ testsuite via dezelfde `replayFixture` afspelen:
 
 ## 2. Componenten-overzicht
 
-`src/components/` bevat 22 componenten en 4 hulpbronnen. Alles leest `GameState` of afgeleide cijfers
+`src/components/` bevat 23 componenten en 4 hulpbronnen. Alles leest `GameState` of afgeleide cijfers
 en krijgt callbacks; geen enkel component start zelf een run, leest de klok of schrijft opslag.
 
 | Bestand | Verantwoordelijkheid | Leest uit `src/game/` (en elders) | Acties van de speler |
 |---|---|---|---|
 | `StartScreen.tsx` | Loadout: strainnaam, pathogeen, **side**, difficulty, scenario (incl. Fake News-manifest), genen, wereld/seed, origin op de kaart; "Begin outbreak". Boven de setup staat de **`CONTINUE SAVED RUN`**-balk (strain, pathogeen, `PATHOGEN`/`CURE`-stoel, dag, origin) met `NEW OUTBREAK`, in de kop de **`FIELD MANUAL (?)`**-knop, en in het paneel de **`SERVICE RECORD`**-strip (runs/wins/lost/best day + per stoel) en een optioneel seedveld | `PATHOGENS`, `DIFFICULTIES`, `GENES`/`GENE_SLOTS`, `SCENARIOS`, `MANIFESTO_*`, `REGION_BY_ID`, `dailySeed`/`dailyLabel`, `progress`, `loadRun`/`clearRun`/`loadCareer`/`parseSeed` | Naam typen, pathogeen/difficulty/scenario/gen kiezen, topic/motive/blame kiezen, Random/Daily/eigen seed, land kiezen, starten, een bewaarde run hervatten of wissen |
-| `TopBar.tsx` | HUD in classic: merk — de wordmark `PANDEMIC EVOLVED` met het `BrandMark`-embleem van 17px ervoor — met de **audio-pill** onder de mode-regel, strain, DNA **of** FUNDS, dag/datum, infected, dead, cure/detectie + research capacity, snelheid, layout en `FIELD MANUAL ?` | `detectionRisk`, `gameDate`, `fmtCount`, `DIFFICULTIES`, `PATHOGENS`, `Totals` | Snelheid 0–3, layout, audio, veldhandboek |
+| `TopBar.tsx` | HUD in classic: merk — de wordmark `PANDEMIC EVOLVED` met het `BrandMark`-embleem van 17px ervoor — met de utility-regel onder de mode-regel (**audio-pill**, `MANUAL`, `DISCORD`, `BUG`), strain, DNA **of** FUNDS, dag/datum, infected, dead, cure/detectie + research capacity, snelheid, layout en `FIELD MANUAL ?` | `detectionRisk`, `gameDate`, `fmtCount`, `DIFFICULTIES`, `PATHOGENS`, `Totals` | Snelheid 0–3, layout, audio, veldhandboek |
 | `TheatreChrome.tsx` | Chrome in de open layout: vier hoekclusters (strain, travel/alert/threat, DNA-deur of FUNDS, cure, speed, dead) plus één intel-regel, en op de wereldstoel de RESPONSE-strip met de drie hefbomen | `detectionRisk`, `travelFactor`, `READOUT_HELP`, `CURE_ACTIONS`/`cureBlocked` | Snelheid, labdeur (pathogeen), help-tips openen, cure-hefboom kiezen (wereld) |
 | `MapView.tsx` (+ `MapLegend`) | Plat SVG-wereldbeeld (viewBox 1000×520): infectie-tint + spikkel, lucht-/zeeroutes met bewegende glyphs, statusglyphs (sealed/collapse), cure-membraan, DNA-bubbels, tooltip, toetsenbordcursor; `MapLegend` toont de rampe, tellingen, travel window en regionale alert | `STATE`/`REGION_BY_ID`, `everInfected`, `fillFor/fillOpacityFor`, `ROUTES`, `tooltipLines`, `TIP_*`, `Bubble`, `FieldSample` | Regio kiezen (ook Enter/Spatie), pijltjes navigeren, bubbel of veldmonster rapen |
 | `SidePanel.tsx` | De rail én de labpagina (met `onIncubate`/`onCancelCulture` voor het culture-slot en `ACTIVE CULTURE` in de bay). Rail: drie tabs — **Status** (ziektekaart met stats, fear en compacte `BioScan25D` op de pathogenstoel, of het **Global Response**-paneel op de wereldstoel; op beide stoelen daaronder het **INSTITUTIONS**-blok met de drie instituties; op de pathogenstoel ook de genome-samenvatting en de labdeur), **Actions** (**OPERATIONS** plus de spore-knop, of **RESPONSE** op de wereldstoel; elke operatie draagt één regel met het doelinstituut, zijn stance en zijn alert) en **Region** (het dossier van het gekozen land, of de hint dat je er een moet kiezen). Een klik op de kaart schakelt naar Region. Lab: de BSL-4 workbench in drie kolommen — de specimen-bay in drie instrumenten (`OPTICAL ASSAY // VIROLOGY SCAN` met `MicroscopeView` en L-hoekmarkeringen, `GENOMIC STRUCTURE // SEQUENCE 260 DNA` met `DnaHelix` en drie readouts, `CLONING SYSTEM // CLONE BANK` met `LabBench` of de standby-regel), de matrix met de sectietabs (`TRANSMISSION`/`SYMPTOMS`/`ABILITIES`/`VACCINE INFILTRATION`, plus `CLONING` voor een virus, elk met `gekocht/totaal`) en `GenomeLattice`, en rechts het `TraitDossier` met de `BioScan25D` naast de effectwaarden | `NODES`, `nodeCost`, `complexitySurcharge`, `isClosedOn`, `CLONE_IDS`, `OPERATIONS`/`opCost`/`operationBlocked`, `INSTITUTIONS`/`institutionStance`, `CURE_ACTIONS`/`cureBlocked`, `governmentResponse`, `globalFearPenalty`, `refundFor`-pad via props | Tabs wisselen, trait kopen/verkopen, een operatie in de COVERT OPS-terminal uitvoeren, cure-hefboom kiezen, spore afvuren, kloon maken, vector-breach forceren, lab openen |
@@ -116,6 +116,7 @@ en krijgt callbacks; geen enkel component start zelf een run, leest de klok of s
 | `EndScreen.tsx` | Modale resultaatkaart (portaal): titel/kicker per zijde en `ending`, stats, sparklines, de **STRAIN DOSSIER // RUN SUMMARY**-plaat (alleen pathogeenmodus, bij winst én verlies), challenge, unlocks, replay/deel/uitdaag-knoppen, **`COPY RUN SEED`** (kopieert `runSummaryLine`, label wordt 1,8 s `COPIED`), vergelijking met echte uitbraken, "New outbreak" met een altijd zichtbare sticky voet | `st.mode`, `st.phase`, `st.ending`, `st.challenge`, `st.history`, `st.cure`, `st.dnaEarned`, `PATHOGENS`, `REAL_OUTBREAKS`, `caseFile`, `runSummaryLine` | Replay, link kopiëren, uitdaging kopiëren, seed kopiëren, opnieuw beginnen; Tab blijft in de kaart |
 | `AudioToggle.tsx` | De ene schakelaar van het geluid (`AUDIO: ON` / `MUTED`, lamp in `--holo` of grijs), met `aria-pressed` en de shortcut in de titel; staat in de startkop, in de HUD-brand en in de labtopbar | `toggleMuted`, `useMuted` | Geluid aan/uit (`M`) |
 | `BrandMark.tsx` | Het merk van het spel: het deeltje in de ring van de respons, als inline SVG op een 512-raster — koper uit `--dna`, staal uit `--holo`, dus geen eigen kleurwaarden. De zes assen zijn diameters in plaats van twaalf spikes, want de gevulde kern dekt hun midden af. 17px naast de wordmark in de HUD, 15px als stempel boven de kicker van het startscherm. De vorm zelf leeft als één bestand, `public/icon.svg`: de favicon laadt het direct en `discord/icon.png` is de 512px-render voor de servertegel; deze component herhaalt de geometrie omdat de chrome de lijnen in `--dna`/`--holo` nodig heeft | — | — |
+| `BugReportModal.tsx` | Het **BSL-4 FIELD REPORT**: gecentreerde dialoog (portaal) met vier categorie-knoppen (`Visual / Map`, `Gameplay / Balance`, `Audio / Controls`, `Other`), een omschrijving, en de diagnostiek die meegaat — versie, seed, dag, mode, pathogeen/difficulty, origin, tabzichtbaarheid, viewport en een samenvatting van browser/OS, nooit de ruwe user agent of de strainnaam. `SUBMIT ON GITHUB ↗` is een gewone link naar `issues/new?template=bug_report.yml` met titel en body ingevuld, `COPY REPORT FOR DISCORD` zet hetzelfde blok op het klembord ("Copied — paste in #bug-reports"), `OPEN DISCORD ↗` opent de invite; Esc sluit en Tab blijft in de kaart | `st`, `onClose`, `bugReport.ts`, `src/config.ts` | Categorie kiezen, typen, naar GitHub, kopiëren, Discord openen, sluiten |
 | `FieldManualModal.tsx` | Het **BSL-4 FIELD MANUAL**: gecentreerde dialoog (portaal) met vier tabs — `OVERVIEW`, `BSL-4 LAB & INCUBATION`, `COVERT OPS & INTEL`, `CONTROLS & SHORTCUTS` — elk een lead en zes term/notitie-regels in twee kolommen; pijlen wisselen van tab, Tab blijft in de kaart, Esc sluit en focus gaat terug naar de knop die hem opende | — | Tab kiezen (klik of ←/→), sluiten (×, Esc) |
 | `ReplayBanner.tsx` | REPLAY-strip met STOP (portaal) | `onStop`, `dormant` | Replay stoppen |
 | `LiveRegion.tsx` | Eén sr-only `role="status"`-regel voor de voorlezer (portaal op `body`) | `useBulletin`-tekst | — |
@@ -1034,3 +1035,39 @@ registreert nul aanvragen tijdens een lopende run op 3×.
 `.github/workflows/deploy.yml` draait op elke push naar `main` (en met de hand) `npm ci`, `npm test`
 en `npm run build`, en publiceert `dist/` met `actions/upload-pages-artifact` +
 `actions/deploy-pages`; de Pages-branch is `build_type: workflow`.
+## 10. v1.1 — het veldrapport en de twee deuren naar de community
+
+**Waarom.** Een speler die iets ziet dat niet klopt had geen weg terug naar de maker: geen knop, geen
+adres, en een bugrapport op GitHub vraagt om cijfers die alleen de run kent. v1.1 zet daarom drie
+dingen in de UI: de invite, een formulier dat de run al heeft ingevuld, en een knop op de uitslag die
+het resultaat als post klaarzet.
+
+**Waar ze staan.** De klassieke balk draagt ze als utility-regel in de merk-kolom: `AUDIO: ON |
+MANUAL | DISCORD | BUG`, op de 22px-pill van de audioschakelaar. `FIELD MANUAL ?` is daar naartoe
+verhuisd — een vierde chip in de telemetrie-groep duwde de CURE-kaart onder de snelheidstoetsen, en
+de merk-kolom had de ruimte al. De theatre zet `DISCORD ↗` en `REPORT BUG` naast `FIELD MANUAL · ?`
+in de toggles; het startscherm zet ze in de sticky voet (`DISCORD ↗` / `REPORT BUG`), want de
+kopregel is bij 424px paneelbreedte al vol. Het eindscherm krijgt
+`COPY RUN SUMMARY FOR DISCORD` naast de seed-knop; de lange regel wikkelt naar een eigen rij en de
+kaart wordt daar niet hoger van.
+
+**De kaart.** `BugReportModal` is de tweeling van het handboek: zelfde scrim en kop, smallere kaart
+(620px) omdat er een formulier in staat. Vier categorieën als radio-pills, een omschrijving, en de
+diagnostiek zichtbaar boven de knoppen zodat de speler leest wat er meegaat. `SUBMIT ON GITHUB ↗`
+is een gewone link naar `issues/new?template=bug_report.yml` met `title` en `body` gevuld; op het
+klembord staat hetzelfde blok als Markdown, met de bevestiging `Copied — paste in #bug-reports` en
+de invite ernaast. Esc sluit, Tab blijft in de kaart, en de app's globale toetsen staan stil zolang
+de kaart open is (`bugOpen`).
+
+**Wat er niet in zit.** Geen endpoint, geen webhook, geen token: `src/config.ts` houdt alleen
+publieke adressen (`APP_VERSION`, `GITHUB_ISSUES_URL`, `DISCORD_INVITE_URL`). De GitHub-route is een
+link en de Discord-route is het klembord, dus er valt niets te lekken en er is niets te hosten.
+
+**Privacy.** De diagnostiek is versie, seed, dag, mode, pathogeen/difficulty, origin,
+`visibilityState`, viewport en een samenvatting van browser/OS ("Chrome 141 on Windows"). De ruwe
+user agent, de pagina-URL, de strainnaam en het carrièrerecord gaan niet mee; `scripts/ui.test.mjs`
+houdt dat met echte user agents vast, en ook de titel-inkorting, het template in de issue-URL en de
+uitkomst per stoel.
+
+**Metingen.** `npm test` 292/292, `npm run ui:gate` 5/5, `npm run check` blijft 222/288 met de
+cure-sweep groen — de simulatie is niet aangeraakt; alles in deze pass is UI, tekst en configuratie.

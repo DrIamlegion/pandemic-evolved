@@ -19,6 +19,7 @@ import {
   scenarioUnlocked,
 } from "../game/progress";
 import { BrandMark } from "./BrandMark";
+import { DISCORD_INVITE_URL } from "../config";
 import { AudioToggle } from "./AudioToggle";
 import { MapView } from "./MapView";
 import { clearRun, loadCareer, loadRun, parseSeed } from "../game/storage";
@@ -73,6 +74,7 @@ export function StartScreen({
   onStart,
   onContinue,
   onFieldManual,
+  onBugReport,
   focusTitle = false,
 }: {
   onStart: (cfg: StartConfig) => void;
@@ -80,6 +82,8 @@ export function StartScreen({
   onContinue?: (saved: GameState) => void;
   /** The header's field manual trigger; the `?` key is handled by the app. */
   onFieldManual?: () => void;
+  /** The field report, opened from the sticky foot so the header keeps its one line. */
+  onBugReport?: () => void;
   /** Set when a finished run restarts, so the keyboard lands on the setup. */
   focusTitle?: boolean;
 }) {
@@ -532,6 +536,30 @@ export function StartScreen({
             <p className="field-note">
               Space pauses the clock · keys 1, 2 and 3 change speed mid-game.
             </p>
+            {/* The community pair lives in the sticky foot, not the header: the kicker row is
+                already full at 424px, and this is where a player lands when something is wrong. */}
+            <div className="start-community">
+              <a
+                className="start-manual is-link"
+                href={DISCORD_INVITE_URL}
+                target="_blank"
+                rel="noreferrer noopener"
+                title="Join the Discord community"
+              >
+                DISCORD ↗
+              </a>
+              {onBugReport && (
+                <button
+                  type="button"
+                  className="start-manual"
+                  onClick={onBugReport}
+                  title="Report a bug"
+                  aria-haspopup="dialog"
+                >
+                  REPORT BUG
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

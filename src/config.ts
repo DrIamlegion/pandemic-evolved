@@ -1,0 +1,15 @@
+/**
+ * The community's addresses and the build's label, in one place.
+ *
+ * The invite is the kind of link that changes without a rebuild of the game's logic, and the bug
+ * report needs the repository's issue form. Both are public addresses by definition: nothing here
+ * may ever hold a token, a webhook URL or a client secret, because everything in `src/` ships in
+ * the bundle the player downloads.
+ */
+export const APP_VERSION = "v1.1";
+export const GITHUB_REPO_URL = "https://github.com/DrIamlegion/pandemic-evolved";
+export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues/new`;
+export const ISSUE_TEMPLATE = "bug_report.yml";
+export const DISCORD_INVITE_URL = "https://discord.gg/u98XR5qXaf";
+/** The channel a copied report is meant for; the label only, there is no bot in this app. */
+export const DISCORD_BUG_CHANNEL = "#bug-reports";

@@ -2,6 +2,7 @@ import { DIFFICULTIES, PATHOGENS } from "../game/evolution";
 import { gameDate, fmtCount } from "../game/format";
 import type { GameState } from "../game/types";
 import { detectionRisk } from "../game/sim";
+import { DISCORD_INVITE_URL } from "../config";
 import { AudioToggle } from "./AudioToggle";
 import { BrandMark } from "./BrandMark";
 import { DnaHelix } from "./DnaHelix";
@@ -16,6 +17,8 @@ interface Props {
   onToggleLayout: () => void;
   /** The field manual, the same card the `?` key opens. */
   onFieldManual?: () => void;
+  /** The field report, the card the chrome's REPORT BUG chip opens. */
+  onBugReport?: () => void;
 }
 
 const SPEED_TITLES = ["Pause (space)", "Normal speed", "Fast", "Fastest"];
@@ -34,6 +37,7 @@ export function TopBar({
   layout,
   onToggleLayout,
   onFieldManual,
+  onBugReport,
 }: Props) {
   const pathogen = PATHOGENS[st.pathogen];
   const difficulty = DIFFICULTIES[st.difficulty];
@@ -56,8 +60,45 @@ export function TopBar({
           {st.mode === "cure" ? "RESPONSE ACTIVE" : "OUTBREAK ACTIVE"}
         </span>
         {/* The switch lives with the identity, not in the readout row: at 1024 the bar's right-hand
-            cluster is already tight, and the brand column has the room under the mode line. */}
-        <AudioToggle variant="hud" />
+            cluster is already tight, and the brand column has the room under the mode line. The
+            community pair rides on that same line — the readout cluster has no room to give, and
+            this is the quiet corner the brand block already owns. */}
+        <div className="hud-brand-row">
+          <AudioToggle variant="hud" />
+          {/* The manual moves here from the readout cluster: three quiet links the bar can afford,
+              where a fourth chip in the telemetry row squeezed the cure card under the speed keys. */}
+          {onFieldManual && (
+            <button
+              type="button"
+              className="hud-brand-link"
+              onClick={onFieldManual}
+              title="Field manual (?)"
+              aria-haspopup="dialog"
+            >
+              MANUAL
+            </button>
+          )}
+          <a
+            className="hud-brand-link"
+            href={DISCORD_INVITE_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+            title="Join the Discord community"
+          >
+            DISCORD
+          </a>
+          {onBugReport && (
+            <button
+              type="button"
+              className="hud-brand-link"
+              onClick={onBugReport}
+              title="Report a bug"
+              aria-haspopup="dialog"
+            >
+              BUG
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="hud-strain">
@@ -171,17 +212,7 @@ export function TopBar({
           </div>
         </div>
 
-        {onFieldManual && (
-          <button
-            type="button"
-            className="hud-chip hud-manual"
-            onClick={onFieldManual}
-            title="Field manual (?)"
-            aria-haspopup="dialog"
-          >
-            FIELD MANUAL <b>?</b>
-          </button>
-        )}
+
       </div>
     </header>
   );

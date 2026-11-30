@@ -12637,3 +12637,214 @@ specimen bay keeps its three blocks and never grows a scrollbar at 640. */
     grid-template-columns: 1fr;
   }
 }
+
+/* ================================================ v1.1: the field report and the two community doors
+   The report is the manual's sibling card: same scrim, same head, a narrower body because it holds a
+   form instead of four tabs. The category chips are radios with the input hidden from the eye but
+   kept for the keyboard, so the choice is one Tab stop per category, not one per pixel. */
+
+.br-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  width: min(620px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid #2f3b48;
+  border-radius: 8px;
+  background: #141a20;
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.br-card:focus {
+  outline: none;
+}
+
+.br-body {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.br-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.br-cats legend {
+  padding: 0 0 6px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.12em;
+  color: #8fa4b6;
+}
+
+.br-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #2f3b48;
+  border-radius: 999px;
+  color: #9aabb8;
+  font: 11px var(--mono);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.br-cat input {
+  width: 9px;
+  height: 9px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid #4a5b6c;
+  border-radius: 50%;
+  background: none;
+}
+
+.br-cat.is-active {
+  border-color: rgba(224, 162, 68, 0.55);
+  color: #f0f4f8;
+}
+
+.br-cat.is-active input {
+  border-color: #e0a244;
+  background: #e0a244;
+  box-shadow: inset 0 0 0 2px #141a20;
+}
+
+.br-field {
+  display: grid;
+  gap: 5px;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.12em;
+  color: #8fa4b6;
+}
+
+.br-field textarea {
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid #2f3b48;
+  border-radius: 4px;
+  background: #10151a;
+  color: var(--ink);
+  font: 12px/1.5 var(--mono);
+  resize: vertical;
+}
+
+.br-field textarea:focus-visible {
+  outline: 1px solid var(--holo);
+  outline-offset: 1px;
+}
+
+.br-diag {
+  padding: 8px 10px;
+  border: 1px solid #232c36;
+  border-radius: 4px;
+  background: #10151a;
+}
+
+.br-diag-title {
+  font: 700 10px var(--mono);
+  letter-spacing: 0.12em;
+  color: #8fa4b6;
+}
+
+.br-diag ul {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font: 11px var(--mono);
+  color: #a9bac8;
+}
+
+.br-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 12px;
+}
+
+.br-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #2f3b48;
+  border-radius: 4px;
+  background: none;
+  color: #c6d3de;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.br-btn:hover {
+  border-color: #52657a;
+  color: #f0f4f8;
+}
+
+.br-btn.is-primary {
+  border-color: rgba(224, 162, 68, 0.55);
+  color: #e0a244;
+}
+
+.br-btn.is-copied {
+  border-color: rgba(224, 162, 68, 0.55);
+  color: #e0a244;
+}
+
+/* The community doors, in three chromes: the HUD chips and the theatre toggles are buttons already,
+   so an anchor only has to stop underlining itself. */
+a.hud-chip.is-link,
+a.layout-switch.is-link {
+  text-decoration: none;
+}
+
+a.start-manual {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.start-community {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* The community pair in the classic bar: same 22px pill as the audio switch it sits beside, so the
+   brand column reads as one utility line instead of a fourth row. */
+.hud-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-brand-link {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 0 0 9px;
+  border: 0;
+  border-left: 1px solid #2a323d;
+  background: none;
+  color: #7d8b99;
+  font: 10px var(--mono);
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hud-brand-link:hover {
+  color: #e6edf4;
+}

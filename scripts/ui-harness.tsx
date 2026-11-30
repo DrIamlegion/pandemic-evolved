@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SidePanel } from "../src/components/SidePanel";
 import type { RailSection } from "../src/components/SidePanel";
 import { StartScreen, beginConfig } from "../src/components/StartScreen";
+import { MapView } from "../src/components/MapView";
 import { defaultManifesto } from "../src/game/manifesto";
 import { TheatreChrome } from "../src/components/TheatreChrome";
+import { BugReportModal } from "../src/components/BugReportModal";
 import { startGame, stepDay, totals } from "../src/game/sim";
 import type { GameState } from "../src/game/types";
 // The plate's highlight rule, exported so the suite can hold the country list to the same state the
@@ -175,6 +177,28 @@ export const renderPathogenTheatre = () => chrome(run("pathogen"), "usa");
 
 export function renderStart(): string {
   return renderToStaticMarkup(createElement(StartScreen, { onStart: noop }));
+}
+
+/** The field report as a player sees it, with the run's diagnostics and both exits in place. */
+export function renderBugReport(st: GameState | null): string {
+  return renderToStaticMarkup(createElement(BugReportModal, { st, onClose: noop }));
+}
+
+// The card's own Esc handler, so the suite can hold the close key without a browser.
+export { handleDialogKey } from "../src/components/BugReportModal";
+// The report's words, read through the same bundle the card renders from: `src/` uses extensionless
+// imports, which node cannot load on its own, so the suite gets the module here instead.
+export * as bugReport from "../src/bugReport";
+
+/**
+ * The plate exactly as the setup mounts it, pointed at one country by the list. The rule tests hold
+ * the precedence; this holds the wiring between the rule and what the DOM rings, which is the only
+ * part a player's eye can check without a browser.
+ */
+export function renderSetupPlate(preview: string | null): string {
+  return renderToStaticMarkup(
+    createElement(MapView, { states: null, selected: null, mode: "setup", preview, onSelect: noop }),
+  );
 }
 
 /**

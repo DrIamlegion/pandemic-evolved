@@ -11,6 +11,8 @@ import type { GameState } from "../game/types";
 import { Sparklines } from "./Sparklines";
 import { caseFile } from "../game/casefile";
 import { runSummaryLine } from "../game/storage";
+import { DISCORD_BUG_CHANNEL } from "../config";
+import { runSummaryMarkdown } from "../bugReport";
 
 interface Props {
   st: GameState;
@@ -21,6 +23,8 @@ interface Props {
   shareUrl?: string;
   /** A link that hands a friend the same world with this result to beat. */
   challengeUrl?: string;
+  /** Where the game lives, for the community post; the app passes its own base. */
+  gameUrl?: string;
   unlocked?: string[];
 }
 
@@ -38,9 +42,10 @@ export function EndScreen({
   onReplay,
   shareUrl,
   challengeUrl,
+  gameUrl = "",
   unlocked = [],
 }: Props) {
-  const [copied, setCopied] = useState<"share" | "challenge" | "seed" | null>(null);
+  const [copied, setCopied] = useState<"share" | "challenge" | "seed" | "discord" | null>(null);
   const copiedTimer = useRef<number | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -143,6 +148,26 @@ export function EndScreen({
     copiedTimer.current = window.setTimeout(() => {
       setCopied((current) => (current === "seed" ? null : current));
     }, 1800);
+  };
+
+  // The community post: the run's outcome in one paste-ready block, built from the same casefile the
+  // card prints so the synergies named here are the ones the dossier recorded.
+  const discordLine = runSummaryMarkdown({
+    st,
+    gameUrl,
+    synergies: caseInfo.synergies.map((s) => s.name),
+  });
+  const copyForDiscord = async () => {
+    try {
+      await navigator.clipboard.writeText(discordLine);
+    } catch {
+      window.prompt("Copy this report", discordLine);
+    }
+    setCopied("discord");
+    if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => {
+      setCopied((current) => (current === "discord" ? null : current));
+    }, 2600);
   };
 
   const screen = (
@@ -305,6 +330,16 @@ export function EndScreen({
             title={seedLine}
           >
             {copied === "seed" ? "COPIED" : "COPY RUN SEED"}
+          </button>
+          <button
+            type="button"
+            className={`end-btn end-btn-seed${copied === "discord" ? " is-copied" : ""}`}
+            onClick={copyForDiscord}
+            title={discordLine}
+          >
+            {copied === "discord"
+              ? `COPIED — PASTE IN ${DISCORD_BUG_CHANNEL}`
+              : "COPY RUN SUMMARY FOR DISCORD"}
           </button>
         </div>
 

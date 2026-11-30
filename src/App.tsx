@@ -8,6 +8,8 @@ import { EndScreen } from "./components/EndScreen";
 import { CaseFile } from "./components/CaseFile";
 import { InfiltrationModal } from "./components/InfiltrationModal";
 import { FieldManualModal } from "./components/FieldManualModal";
+import { BugReportModal } from "./components/BugReportModal";
+import { DISCORD_INVITE_URL } from "./config";
 import { AudioToggle } from "./components/AudioToggle";
 import { LiveRegion } from "./components/LiveRegion";
 import { NewsReport } from "./components/NewsReport";
@@ -91,6 +93,8 @@ export default function App() {
   const covertOrigin = useRef<HTMLElement | null>(null);
   // The manual sits above every screen, so it has its own layer instead of a per-page one.
   const [manualOpen, setManualOpen] = useState(false);
+  // The field report is the manual's sibling: a layer above every screen, opened from the chrome.
+  const [bugOpen, setBugOpen] = useState(false);
   // A fixture is a link under review, not the player's run: it is never written over their save.
   const fixtureRef = useRef(false);
 
@@ -306,6 +310,8 @@ export default function App() {
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       // The terminal owns every key while it is open, Esc and Tab included.
       if (covert) return;
+      // The report card is a form: its own Esc closes it, and `?` must type a question mark here.
+      if (bugOpen) return;
       // The manual opens from anywhere — setup screen, world, laboratory — and holds Esc while it is
       // up, so the laboratory's own Esc cannot fire underneath it.
       if (manualOpen) {
@@ -358,7 +364,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, caseOpen, bulletin, dismissBulletin, covert, manualOpen]);
+  }, [page, caseOpen, bulletin, dismissBulletin, covert, manualOpen, bugOpen]);
 
   const handleStart = (cfg: StartConfig) => {
     // A player's run always has an opponent; the calibrated sweeps and fixtures call `startGame`
@@ -565,9 +571,11 @@ export default function App() {
           onStart={handleStart}
           onContinue={handleContinue}
           onFieldManual={() => setManualOpen(true)}
+          onBugReport={() => setBugOpen(true)}
           focusTitle={restartedRef.current}
         />
         {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+        {bugOpen && <BugReportModal st={null} onClose={() => setBugOpen(false)} />}
       </>
     );
   }
@@ -707,6 +715,7 @@ export default function App() {
           {caseOpen && <CaseFile st={st} onClose={() => setCaseOpen(false)} />}
         </div>
         {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+        {bugOpen && <BugReportModal st={st} onClose={() => setBugOpen(false)} />}
       </div>
     );
   }
@@ -715,7 +724,7 @@ export default function App() {
     return (
       <div
         className="game game-open"
-        inert={runOver || Boolean(covert) || manualOpen || undefined}
+        inert={runOver || Boolean(covert) || manualOpen || bugOpen || undefined}
       >
         <LiveRegion text={bulletin?.text ?? ""} />
         {covert && (
@@ -768,6 +777,26 @@ export default function App() {
             >
               FIELD MANUAL · ?
             </button>
+            {/* The community pair sits with the manual: two quiet chips on the same rail, not a
+                second bar over the map. */}
+            <a
+              className="layout-switch is-manual is-link"
+              href={DISCORD_INVITE_URL}
+              target="_blank"
+              rel="noreferrer noopener"
+              title="Join the Discord community"
+            >
+              DISCORD ↗
+            </a>
+            <button
+              type="button"
+              className="layout-switch is-manual"
+              onClick={() => setBugOpen(true)}
+              title="Report a bug"
+              aria-haspopup="dialog"
+            >
+              REPORT BUG
+            </button>
           </div>
           <NewsReport
             bulletin={bulletin}
@@ -787,16 +816,18 @@ export default function App() {
             onReplay={st.mode === "pathogen" && st.moves.length ? handleReplay : undefined}
             shareUrl={shareUrl}
             challengeUrl={challengeUrl}
+            gameUrl={base}
             unlocked={unlocked}
           />
         )}
         {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+        {bugOpen && <BugReportModal st={st} onClose={() => setBugOpen(false)} />}
       </div>
     );
   }
 
   return (
-    <div className="game" inert={runOver || Boolean(covert) || manualOpen || undefined}>
+    <div className="game" inert={runOver || Boolean(covert) || manualOpen || bugOpen || undefined}>
       <LiveRegion text={bulletin?.text ?? ""} />
       {covert && (
         <InfiltrationModal
@@ -825,6 +856,7 @@ export default function App() {
         layout={layout}
         onToggleLayout={toggleLayout}
         onFieldManual={() => setManualOpen(true)}
+        onBugReport={() => setBugOpen(true)}
       />
 
       <div className="stage">
@@ -870,10 +902,12 @@ export default function App() {
           onReplay={st.mode === "pathogen" && st.moves.length ? handleReplay : undefined}
           shareUrl={shareUrl}
           challengeUrl={challengeUrl}
+          gameUrl={base}
           unlocked={unlocked}
         />
       )}
       {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
+      {bugOpen && <BugReportModal st={st} onClose={() => setBugOpen(false)} />}
     </div>
   );
 }

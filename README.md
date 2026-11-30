@@ -1,4 +1,4 @@
-# Pandemic: Evolved — v1.0
+# Pandemic: Evolved — v1.1
 
 **[▶ Play in the browser](https://driamlegion.github.io/pandemic-evolved/)** — no install, no account; the run lives in the tab.
 
