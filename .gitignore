@@ -1,5 +1,6 @@
 node_modules
 dist
+release/
 *.tsbuildinfo
 
 # Secrets: `.env.local` holds the desk's key. Only the empty template is tracked.

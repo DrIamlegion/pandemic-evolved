@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:itch": "vite build --base=./ && node scripts/pack-itch.mjs",
     "preview": "vite preview",
     "test": "node --test scripts/format.test.mjs scripts/announce.test.mjs scripts/replay.test.mjs scripts/features.test.mjs scripts/evolution.test.mjs scripts/tooltip.test.mjs scripts/audit-math.test.mjs scripts/balance.test.mjs scripts/news-clip-pool.test.mjs scripts/ecosystem.test.mjs scripts/ecosystem-shadow.test.mjs scripts/social-mechanics.test.mjs scripts/social-mechanics-shadow.test.mjs scripts/region-report.test.mjs scripts/intel.test.mjs scripts/unique.test.mjs scripts/titan.test.mjs scripts/incubation.test.mjs scripts/field.test.mjs scripts/infiltration.test.mjs scripts/storage.test.mjs scripts/audio.test.mjs scripts/ui.test.mjs",
     "balance": "node scripts/balance-sweep.mjs",
