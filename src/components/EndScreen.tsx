@@ -153,9 +153,13 @@ export function EndScreen({
 
   // The community post: the run's outcome in one paste-ready block, built from the same casefile the
   // card prints so the synergies named here are the ones the dossier recorded.
+  // The challenge link is what a pasted score needs: it rebuilds the seed, the chair and the
+  // difficulty, so someone who never saw the run can play it. The replay link is the fallback when
+  // the card was opened without a challenge of its own.
+  const runUrl = challengeUrl ?? shareUrl ?? gameUrl;
   const discordLine = runSummaryMarkdown({
     st,
-    gameUrl,
+    runUrl,
     synergies: caseInfo.synergies.map((s) => s.name),
   });
   const copyForDiscord = async () => {

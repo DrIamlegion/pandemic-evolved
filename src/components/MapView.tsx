@@ -230,19 +230,33 @@ const PLANET_STYLE: StyleSpecification = {
           0,
           "rgba(0, 0, 0, 0)",
           0.08,
-          "rgba(224, 130, 68, 0.12)",
+          "rgba(240, 176, 102, 0.16)",
           0.24,
-          "rgba(224, 130, 68, 0.38)",
+          "rgba(230, 140, 74, 0.42)",
           0.44,
-          "rgba(202, 93, 50, 0.58)",
+          "rgba(214, 104, 54, 0.62)",
           0.64,
-          "rgba(174, 52, 40, 0.72)",
+          "rgba(186, 58, 42, 0.76)",
           0.84,
-          "rgba(147, 34, 28, 0.82)",
+          "rgba(150, 25, 26, 0.86)",
           1,
-          "rgba(255, 182, 112, 0.92)",
+          "rgba(255, 196, 128, 0.95)",
         ],
-        "heatmap-opacity": 0.86,
+        "heatmap-opacity": 0.9,
+      },
+    },
+    /* A wide crimson bed beneath the amber haze: the heatmap says where the outbreak is, this says
+       how far its light reaches, so a saturated hub reads as a fire instead of a dot. */
+    {
+      id: "infection-ember",
+      type: "circle",
+      source: "hubs",
+      filter: [">", ["coalesce", ["get", "heat"], 0], 0.04],
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 18, 4, 42, 8, 78, 12, 112],
+        "circle-color": "#b8302a",
+        "circle-blur": 1,
+        "circle-opacity": ["interpolate", ["linear"], ["get", "heat"], 0, 0.05, 0.4, 0.17, 1, 0.32],
       },
     },
     {
@@ -252,9 +266,23 @@ const PLANET_STYLE: StyleSpecification = {
       filter: [">", ["coalesce", ["get", "heat"], 0], 0.01],
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 12, 4, 28, 8, 54, 12, 82],
-        "circle-color": "#e08244",
+        // Amber where the outbreak is young, crimson where it is saturated, and a little hotter at
+        // the core: the same ramp the heatmap uses, so the halo and the plate agree.
+        "circle-color": [
+          "interpolate",
+          ["linear"],
+          ["get", "heat"],
+          0,
+          "#f4b183",
+          0.45,
+          "#e08244",
+          0.75,
+          "#c8392e",
+          1,
+          "#a81f24",
+        ],
         "circle-blur": 1,
-        "circle-opacity": ["interpolate", ["linear"], ["get", "heat"], 0, 0.12, 0.3, 0.28, 1, 0.44],
+        "circle-opacity": ["interpolate", ["linear"], ["get", "heat"], 0, 0.12, 0.3, 0.3, 1, 0.46],
       },
     },
     {
@@ -1569,14 +1597,24 @@ export function MapView({
           );
         })}
 
-        {mode === "setup" && origin && REGION_LONLAT[origin] && (() => {
-          const point = project(REGION_LONLAT[origin]);
-          return point ? (
-            <div className="map-origin" style={{ left: point.x, top: point.y }} aria-hidden="true">
+        {(() => {
+          // One marker for both ways of picking a country: the setup's origin and the region a game
+          // click selects. The key is what restarts the sweep, so every new choice pings again.
+          const pinged = mode === "setup" ? origin : selected;
+          const point = pinged && REGION_LONLAT[pinged] ? project(REGION_LONLAT[pinged]) : null;
+          if (!pinged || !point) return null;
+          return (
+            <div
+              key={`ping-${pinged}`}
+              className={`map-origin${mode === "game" ? " is-game" : ""}`}
+              style={{ left: point.x, top: point.y }}
+              aria-hidden="true"
+            >
               <span />
+              <b className="map-origin-radar" />
               <i />
             </div>
-          ) : null;
+          );
         })()}
 
         {mode === "game" &&

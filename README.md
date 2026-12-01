@@ -1,4 +1,4 @@
-<h1 align="center">Pandemic: Evolved <sub>v1.1</sub></h1>
+<h1 align="center">Pandemic: Evolved <sub>v1.2</sub></h1>
 
 <p align="center"><strong>Evolve a pathogen, outrun the cure — the whole outbreak runs in your browser tab.</strong></p>
 

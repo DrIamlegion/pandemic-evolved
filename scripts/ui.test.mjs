@@ -460,11 +460,11 @@ test("the clipboard block is the category, the words and the diagnostics", () =>
   const text = ui.bugReport.bugReportMarkdown({
     category: "audio",
     description: "  Muting twice kills the music  ",
-    diagnostics: ["App: Pandemic: Evolved v1.1", "Viewport: 1440×900"],
+    diagnostics: ["App: Pandemic: Evolved v1.2", "Viewport: 1440×900"],
   });
   assert.ok(text.startsWith("**BUG LOG // AUDIO / CONTROLS**"));
   assert.ok(text.includes("Muting twice kills the music"), "the description is trimmed, not rewritten");
-  assert.ok(text.includes("- App: Pandemic: Evolved v1.1"));
+  assert.ok(text.includes("- App: Pandemic: Evolved v1.2"));
   assert.ok(text.includes("#bug-reports"), "the block says where it belongs");
   assert.ok(!text.includes("\n\n\n"), "no run of blank lines");
 
@@ -502,7 +502,7 @@ test("the GitHub link carries the template, the title and the diagnostics", () =
   assert.equal(parsed.searchParams.get("title"), "[Bug] Visual / Map: Rail jumps");
   const body = parsed.searchParams.get("body");
   assert.ok(body.includes("Rail jumps"));
-  assert.ok(body.includes("- App: Pandemic: Evolved v1.1"), "the body is the markdown block");
+  assert.ok(body.includes("- App: Pandemic: Evolved v1.2"), "the body is the markdown block");
 });
 
 test("the outcome reads from the chair that was played", () => {
@@ -526,28 +526,34 @@ test("the outcome reads from the chair that was played", () => {
   assert.equal(outcomeLabel(st), "THE PROGRAMME FAILED");
 });
 
-test("the after-action post names the run, its synergies and where to play it", () => {
+test("the after-action post closes on a playable challenge link", () => {
   const st = ui.startFromOrigin("usa", 7);
   st.phase = "won";
+  const runUrl =
+    "https://driamlegion.github.io/pandemic-evolved/?seed=7&origin=usa&pathogen=bacteria&difficulty=normal";
   const text = ui.bugReport.runSummaryMarkdown({
     st,
-    gameUrl: "https://driamlegion.github.io/pandemic-evolved/",
+    runUrl,
     synergies: ["Clotting + Necrosis", "Airborne + Waterborne"],
   });
-  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.1**"));
+  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.2**"));
   assert.ok(text.includes("- Outcome: OUTBREAK COMPLETE"));
   assert.ok(text.includes("- Chair: Bacteria · Normal"), "the pathogen and the difficulty");
   assert.ok(text.includes(`- Origin: United States · ended day ${st.day}`));
   assert.ok(text.includes(`- Seed: ${st.seed}`));
   assert.ok(text.includes("- Synergies: Clotting + Necrosis · Airborne + Waterborne"));
-  assert.ok(text.includes("- Play: https://driamlegion.github.io/pandemic-evolved/"));
+  // The link is the block's last line and stands alone, so a pasted score unfurls as one card.
+  assert.ok(text.includes("**▶ PLAY THIS RUN**"));
+  assert.ok(text.endsWith(`\n${runUrl}`), "the challenge URL closes the post");
+  assert.equal(text.split(runUrl).length - 1, 1, "the run is linked exactly once");
 
   const bare = ui.bugReport.runSummaryMarkdown({
     st: ui.startFromOrigin("usa", 7),
-    gameUrl: "",
+    runUrl: "",
     synergies: [],
   });
   assert.ok(bare.includes("- Synergies: none this run"));
+  assert.ok(!bare.includes("PLAY THIS RUN"), "no link, no dangling heading");
 });
 
 test("the report card offers four categories, the diagnostics and both exits", () => {

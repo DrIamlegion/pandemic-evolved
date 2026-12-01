@@ -12858,3 +12858,188 @@ a.start-manual {
 .hud-brand-link:hover {
   color: #e6edf4;
 }
+
+/* ================================================== v1.2: tactical accents & the daily door
+   The brackets, the hex field and the daily quick-select. Every accent here is painted inside a box
+   that already exists — the rules add no width, height or padding — so the UI gate's geometry stays
+   exactly where it was. The brackets are the palette's steel and copper at half strength with no
+   glow: the tile is the only thing in this game allowed to shine. */
+
+.hud-stat {
+  --bracket: rgba(75, 150, 230, 0.42);
+}
+
+.end-post {
+  --bracket: rgba(224, 130, 68, 0.42);
+}
+
+.setup-panel {
+  --bracket: rgba(75, 150, 230, 0.38);
+  position: relative;
+}
+
+.hud-stat,
+.end-post {
+  position: relative;
+}
+
+.hud-stat::after,
+.end-post::after,
+.setup-panel::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--bracket), var(--bracket)) 0 0 / 7px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) 0 0 / 1px 7px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) 100% 0 / 7px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) 100% 0 / 1px 7px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) 0 100% / 7px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) 0 100% / 1px 7px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) 100% 100% / 7px 1px no-repeat,
+    linear-gradient(var(--bracket), var(--bracket)) 100% 100% / 1px 7px no-repeat;
+}
+
+.setup-panel::after {
+  inset: 8px;
+}
+
+/* A faint containment grid behind the setup plate: the same honeycomb edge as the tile, at 5%,
+   on its own absolutely positioned layer so the form's rhythm is not touched. */
+.setup-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cpath fill='none' stroke='%2394a3b8' stroke-opacity='0.05' stroke-width='0.8' d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9v12.7l10.99 6.34 11-6.35V17.9l-11-6.34L3 17.9zM0 15l12.98-7.5V0h-2v6.35L0 12.69v2.3zm0 18.5L12.98 41v8h-2v-6.85L0 35.81v-2.3zM15 0v7.5L27.99 15H28v-2.31h-.01L17 6.35V0h-2zm0 49v-8l12.99-7.5H28v2.31h-.01L17 42.15V49h-2z'/%3E%3C/svg%3E");
+  background-size: 42px 73.5px;
+}
+
+/* Unlocks and hovers are a colour move, not a jump: a locked card settles into its accent instead
+   of snapping when it becomes pickable. */
+.choice-card,
+.gene,
+.scenario-pill,
+.side-option,
+.diff-pill,
+.pathogen {
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, opacity 160ms ease;
+}
+
+/* The daily door: the bot's own run, one click from the setup plate. It sits in the panel's own
+   flow, so it costs the form one compact row and nothing else. */
+.daily-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.daily-run-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid rgba(217, 72, 72, 0.42);
+  border-radius: 4px;
+  background: rgba(217, 72, 72, 0.1);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f2b9a6;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.daily-run-btn:hover:not(:disabled) {
+  border-color: rgba(224, 130, 68, 0.8);
+  background: rgba(217, 72, 72, 0.18);
+  color: #ffe0cf;
+}
+
+.daily-run-btn:focus-visible {
+  outline: 2px solid var(--holo);
+  outline-offset: 2px;
+}
+
+.daily-run-btn:disabled {
+  opacity: 0.45;
+  cursor: progress;
+}
+
+.daily-run-play {
+  font-size: 9px;
+  color: var(--dna);
+}
+
+.daily-run-meta {
+  /* The day's line takes its own row: the button and a full seed line cannot share 372px, and a
+     truncated "Bacteria · …" would hide the difficulty the run is played on. */
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--t3);
+}
+
+.start-version {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--t3);
+}
+
+/* The selection's radar: one slow ring per choice, restarted by the marker's key. */
+.map-origin .map-origin-radar {
+  position: absolute;
+  inset: -2px;
+  border: 1px solid rgba(224, 130, 68, 0.6);
+  border-radius: 50%;
+  animation: origin-radar 2.9s ease-out infinite;
+}
+
+@keyframes origin-radar {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.5);
+  }
+
+  60% {
+    opacity: 0.26;
+    transform: scale(2.4);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+/* In a run the marker is the selected region's ping: quieter than the setup's origin, because the
+   map already carries the story and this only answers the click. */
+.map-origin.is-game .map-origin-radar {
+  border-color: rgba(75, 150, 230, 0.5);
+  animation-duration: 2.4s;
+}
+
+.map-origin.is-game i {
+  width: 4px;
+  height: 4px;
+  background: #cbe7ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-origin .map-origin-radar {
+    animation: none;
+    opacity: 0.3;
+  }
+}

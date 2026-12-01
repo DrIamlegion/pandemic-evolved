@@ -11,7 +11,8 @@ import {
   manifestoFx,
 } from "../game/manifesto";
 import { REGIONS, REGION_BY_ID } from "../game/regions";
-import { dailyLabel, dailySeed } from "../game/daily";
+import { dailyLabel, dailyPlan } from "../game/daily";
+import type { DailyPlan } from "../game/daily";
 import {
   difficultyUnlocked,
   loadProgress,
@@ -19,7 +20,7 @@ import {
   scenarioUnlocked,
 } from "../game/progress";
 import { BrandLogo } from "./BrandLogo";
-import { DISCORD_INVITE_URL } from "../config";
+import { APP_VERSION, DISCORD_INVITE_URL } from "../config";
 import { AudioToggle } from "./AudioToggle";
 import { MapView } from "./MapView";
 import { clearRun, loadCareer, loadRun, parseSeed } from "../game/storage";
@@ -112,9 +113,21 @@ export function StartScreen({
   // of quietly falling back to a random world.
   const [daily, setDaily] = useState(false);
   const [seedInput, setSeedInput] = useState("");
+  // Today's community run comes from the bot's own formula, and a digest is async: the plan lands
+  // once on arrival and the quick-select button waits for it instead of inventing a local seed.
+  const [plan, setPlan] = useState<DailyPlan | null>(null);
+  useEffect(() => {
+    let live = true;
+    dailyPlan().then((next) => {
+      if (live) setPlan(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const customSeed = parseSeed(seedInput);
   const badSeed = seedInput.trim() !== "" && customSeed === null;
-  const seed = customSeed ?? (daily ? dailySeed() : undefined);
+  const seed = customSeed ?? (daily ? plan?.seed : undefined);
   const story = manifestoFx(manifesto);
 
   const slotsLeft = GENE_SLOTS - genes.length;
@@ -206,6 +219,50 @@ export function StartScreen({
                 ? "You are the world. Fund the response, vaccinate the living and hold the line."
                 : "You are the disease. Evolve, spread, and outlast the cure."}
             </p>
+          </div>
+
+          {/* One click on the bot's own run: the seed, pathogen, difficulty and patient zero the
+              `#📅-daily-seed` post names, so the community plays the same world instead of a
+              nearby one. It starts as an outbreak because that is the chair the bot's link opens. */}
+          <div className="daily-run">
+            <button
+              type="button"
+              className="daily-run-btn"
+              disabled={!plan}
+              onClick={() =>
+                plan &&
+                onStart(
+                  beginConfig({
+                    name,
+                    pathogen: plan.pathogen,
+                    difficulty: plan.difficulty,
+                    origin: plan.origin,
+                    genes,
+                    scenario,
+                    seed: plan.seed,
+                    mode: "pathogen",
+                    manifesto,
+                  }),
+                )
+              }
+              title={
+                plan
+                  ? `Today's run: seed ${plan.seed}, ${PATHOGENS[plan.pathogen].name} in ${REGION_BY_ID[plan.origin].name}`
+                  : "Today's seed is being derived"
+              }
+            >
+              <span className="daily-run-play" aria-hidden="true">
+                ▶
+              </span>
+              DAILY SEED
+            </button>
+            <span className="daily-run-meta">
+              {plan
+                ? `#${plan.seed} · ${PATHOGENS[plan.pathogen].name} · ${
+                    DIFFICULTIES[plan.difficulty].name
+                  } · ${REGION_BY_ID[plan.origin].name}`
+                : "TODAY'S WORLD · SYNCING"}
+            </span>
           </div>
 
           {/* The record is a strip, not a page: four numbers a returning player reads in a second. */}
@@ -559,6 +616,9 @@ export function StartScreen({
                   REPORT BUG
                 </button>
               )}
+              <span className="start-version" title="Build">
+                {APP_VERSION}
+              </span>
             </div>
           </div>
         </div>

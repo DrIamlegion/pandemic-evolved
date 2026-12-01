@@ -25,7 +25,7 @@ export { NODES, NODE_BY_ID } from "../src/game/evolution";
 export { opCost } from "../src/game/ops";
 export { CURE } from "../src/game/cure";
 export { PRIORITY_CURE, priorityFactor } from "../src/game/sim";
-export { dailyLabel, dailySeed } from "../src/game/daily";
+export { dailyLabel, dailyPlan } from "../src/game/daily";
 export { geneEffects } from "../src/game/genes";
 export { REGIONS as REGIONS_LIST, TOTAL_POP as REGIONS_TOTAL_POP } from "../src/game/regions";
 export { scenarioFx } from "../src/game/scenarios";

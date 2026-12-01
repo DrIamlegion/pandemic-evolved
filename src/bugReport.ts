@@ -146,25 +146,32 @@ export function outcomeLabel(st: GameState): string {
 
 export interface RunSummaryInput {
   st: GameState;
-  gameUrl: string;
+  /**
+   * The link that rebuilds this run — the challenge URL, which carries the seed, origin, pathogen
+   * and difficulty. It is the payload of the post: a pasted score is one click from being played.
+   */
+  runUrl: string;
   /** The synergies the dossier recorded, by name; empty when the run locked none. */
   synergies: string[];
 }
 
 /** The after-action post: one compact block a finished run can paste into the community. */
-export function runSummaryMarkdown({ st, gameUrl, synergies }: RunSummaryInput): string {
+export function runSummaryMarkdown({ st, runUrl, synergies }: RunSummaryInput): string {
   const origin = REGION_BY_ID[st.origin]?.name ?? st.origin;
   const chair =
     st.mode === "cure"
       ? `the world (cure) · ${DIFFICULTIES[st.difficulty].name}`
       : `${PATHOGENS[st.pathogen].name} · ${DIFFICULTIES[st.difficulty].name}`;
-  return [
+  const lines = [
     `**AFTER-ACTION REPORT // PANDEMIC: EVOLVED ${APP_VERSION}**`,
     `- Outcome: ${outcomeLabel(st)}`,
     `- Chair: ${chair}`,
     `- Origin: ${origin} · ended day ${st.day}`,
     `- Seed: ${st.seed}`,
     `- Synergies: ${synergies.length ? synergies.join(" · ") : "none this run"}`,
-    `- Play: ${gameUrl}`,
-  ].join("\n");
+  ];
+  // The link comes last and on its own line: Discord turns a bare URL into the one card a reader
+  // can click, and the bullets above stay scannable as text.
+  if (runUrl) lines.push("", "**▶ PLAY THIS RUN**", runUrl);
+  return lines.join("\n");
 }

@@ -327,14 +327,44 @@ test("each side is refused the other's levers", () => {
   assert.match(sim.runCure(world, "rollout") ?? "", /country/, "a rollout still needs a country");
 });
 
-test("the daily seed is the same all day and different tomorrow", () => {
+test("the daily run is exactly the seed, chair and world the bot posts", async () => {
+  // The setup screen's quick-select and the Discord `#📅-daily-seed` post have to open the same run.
+  // This imports the Worker's own derivation rather than a copy of it, so a change to either
+  // formula fails here instead of on a day the community cannot replay.
+  const { dailyConfig } = await import(
+    pathToFileURL(resolve("cloudflare/honeypot/src/daily.mjs")).href
+  );
+  for (const key of ["2026-11-30", "2026-12-01", "2027-01-01"]) {
+    const plan = await sim.dailyPlan(new Date(`${key}T00:00:00Z`));
+    const bot = await dailyConfig(key);
+    assert.deepEqual(
+      plan,
+      {
+        dayKey: bot.dayKey,
+        seed: bot.seed,
+        pathogen: bot.pathogen,
+        difficulty: bot.difficulty,
+        origin: bot.origin,
+      },
+      `${key} is one run in both implementations`,
+    );
+    assert.ok(plan.seed >= 1 && plan.seed <= 99999, "the seed is the bot's 1-99,999");
+  }
+});
+
+test("the daily plan is the same all day and a new one tomorrow", async () => {
   const morning = new Date("2026-11-26T05:00:00Z");
   const evening = new Date("2026-11-26T23:59:00Z");
   const tomorrow = new Date("2026-11-27T05:00:00Z");
-  assert.equal(sim.dailySeed(morning), sim.dailySeed(evening), "one world per calendar day");
-  assert.notEqual(sim.dailySeed(morning), sim.dailySeed(tomorrow), "and a new one the next day");
-  assert.equal(sim.dailyLabel(morning), "2026-11-26");
-  assert.ok(Number.isInteger(sim.dailySeed(morning)) && sim.dailySeed(morning) >= 0);
+  const [a, b, c] = await Promise.all([
+    sim.dailyPlan(morning),
+    sim.dailyPlan(evening),
+    sim.dailyPlan(tomorrow),
+  ]);
+  assert.deepEqual(a, b, "one world per UTC day");
+  assert.equal(a.dayKey, "2026-11-26");
+  assert.equal(sim.dailyLabel(morning), "2026-11-26", "the label is the UTC date");
+  assert.notEqual(a.seed, c.seed, "tomorrow is a different run");
 });
 
 test("a pinned seed reproduces the same world", () => {
@@ -343,7 +373,7 @@ test("a pinned seed reproduces the same world", () => {
     pathogen: "virus",
     difficulty: "normal",
     origin: "usa",
-    seed: sim.dailySeed(new Date("2026-11-26T12:00:00Z")),
+    seed: 7319,
   };
   const a = sim.startGame(cfg);
   const b = sim.startGame(cfg);
@@ -353,6 +383,30 @@ test("a pinned seed reproduces the same world", () => {
   }
   assert.equal(sim.totals(a).infected, sim.totals(b).infected);
   assert.equal(a.day, b.day);
+});
+
+test("a challenge link carries the run a reader has to beat", () => {
+  const st = sim.startGame({
+    diseaseName: "T",
+    pathogen: "bacteria",
+    difficulty: "normal",
+    origin: "usa",
+    seed: 4242,
+  });
+  const url = sim.fixtureSearch(
+    { ...sim.configOf(st), seed: st.seed },
+    { beat: { deadPct: 42.5, day: 12 } },
+  );
+  const params = new URLSearchParams(url);
+  assert.equal(params.get("seed"), "4242");
+  assert.equal(params.get("origin"), "usa");
+  assert.equal(params.get("pathogen"), "bacteria");
+  assert.equal(params.get("difficulty"), "normal");
+  assert.equal(params.get("beat"), "42.50,12");
+  // The same link a Discord post ends with has to reopen the world it names.
+  const replay = sim.readFixture(url);
+  assert.equal(replay?.config.seed, 4242, "the link rebuilds the world it names");
+  assert.equal(replay?.config.challenge?.deadPct, 42.5, "and carries the mark to beat");
 });
 
 test("a released variant spends immunity and can only take hold three times", () => {
