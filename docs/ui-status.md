@@ -1110,3 +1110,8 @@ niet aangeraakt.
 **Release.** v1.2.0 staat als annotated tag met een GitHub Release die de itch-zip meelevert;
 Pages en itch.io serveren dezelfde bundel (`assets/index-CEJhamT7.js`), dus een bugrapport uit
 welke van de twee dan ook hoort bij dezelfde build.
+
+**Storefront.** itch.io staat op Public met genre Strategy, de tien tags (strategy, simulation,
+plague, virus, pandemic, browser, html5, map, survival, indie) en vier screenshots; comments
+staan aan zodat spelers hun daily-seedruns kunnen delen. De v1.2.0-devlog (`devlog/1823406`)
+hangt aan dezelfde upload als de play-knop.
