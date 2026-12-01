@@ -1,12 +1,47 @@
-# Pandemic: Evolved — v1.1
+<h1 align="center">Pandemic: Evolved <sub>v1.1</sub></h1>
 
-**[▶ Play in the browser](https://driamlegion.github.io/pandemic-evolved/)** — no install, no account; the run lives in the tab.
+<p align="center"><strong>Evolve a pathogen, outrun the cure — the whole outbreak runs in your browser tab.</strong></p>
+
+<p align="center">
+  <a href="https://driamlegion.github.io/pandemic-evolved/"><img alt="▶ Play Live in Browser" src="https://img.shields.io/badge/%E2%96%B6_Play_Live-in_Browser-e08244?style=for-the-badge&labelColor=101317"></a>
+  <a href="https://discord.gg/u98XR5qXaf"><img alt="💬 Join the Discord" src="https://img.shields.io/badge/%F0%9F%92%AC_Join_the-Discord-5865F2?style=for-the-badge&labelColor=101317"></a>
+  <a href="https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml"><img alt="🐛 Report a Bug" src="https://img.shields.io/badge/%F0%9F%90%9B_Report-a_Bug-1e242c?style=for-the-badge&labelColor=101317"></a>
+</p>
+
+<p align="center">
+  <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/hero.webp" alt="An outbreak on the world map, infections lit across four continents while the cure program reads 75%" width="900"></a>
+</p>
+
+<p align="center"><sub>A brutal virus run, live: day 161 to 175, 2.8 → 4.6 billion infected, and the cure program climbing from 75% to 88% underneath it.</sub></p>
+
+## Why play
+
+- **Two chairs, one outbreak** — play the strain (evolve, spread across 34 regions, outrun the cure) or play the world (fund labs, roll out doses, close borders). The other side is simulated, not scripted, and a strain win and a cure win are two different games on the same seed.
+- **A strain dossier, not a shopping list** — DNA is earned and every trait you own raises the price of the next. Traits are *grown* in 3–7 days, one dish at a time, and only grown traits form the eight **genetic synergies** that pay on top of both parents' own lines.
+- **Every run is a link** — one seed and a day counter decide the whole run, so a shared URL replays exactly: the same outbreak for a head-to-head race, for a bug report, or for the balance sweep that measured the same game.
+- **Zero downloads, zero accounts** — React 19, TypeScript and Vite in a single tab, no backend, no install, no sign-up. Nothing is sent anywhere while you play.
+
+## Try a featured seed
+
+Every link below opens a run that is already playing — no menu, no setup. Seeds are the run: the same one always spreads the same way.
+
+| Seed | Setup | What you walk into | Open |
+|---|---|---|---|
+| **#12** | Normal · Bacteria · United States | The straightforward start: the classic strain, one origin country, a lab bench waiting for its first trait. | **[▶ Play seed #12](https://driamlegion.github.io/pandemic-evolved/?seed=12&origin=usa&pathogen=bacteria&difficulty=normal&play=1&name=NOVEL%20PATHOGEN)** |
+| **#7** | Normal · Virus · United Kingdom · response | The other chair: you are the world, the virus is simulated, and the cure only moves as fast as the labs you fund. | **[▶ Play seed #7](https://driamlegion.github.io/pandemic-evolved/?seed=7&origin=uk&pathogen=virus&difficulty=normal&mode=cure&play=1&name=NOVEL%20PATHOGEN)** |
+| **#3** | Brutal · Virus · West Africa | Hard mode: detection is early, the cure programme is fast, and the outbreak has to outrun a clock that does not stall. | **[▶ Play seed #3](https://driamlegion.github.io/pandemic-evolved/?seed=3&origin=westafrica&pathogen=virus&difficulty=brutal&play=1&name=NOVEL%20PATHOGEN)** |
+
+Seeds #7 and #3 open a virus directly. On the start screen a virus is locked until you win a run as bacteria — the seed links rebuild a run rather than a menu, so they skip that unlock. Build your own the same way: `?seed=12345&origin=brazil&pathogen=bacteria&difficulty=normal&play=1`.
+
+## Screens
 
 <p align="center">
   <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/start.webp" alt="Start screen: the pathogen chair, a pathogen and an origin country" width="268"></a>
   <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/spread.webp" alt="Loop: the outbreak spreading worldwide from day 5 to day 90" width="268"></a>
   <a href="https://driamlegion.github.io/pandemic-evolved/"><img src="docs/map.webp" alt="The world map mid-outbreak, with the laboratory in the sidebar" width="268"></a>
 </p>
+
+<p align="center"><sub>Start, the first ninety days, and the world map with the toolbox open.</sub></p>
 
 A Plague Inc–style outbreak simulation that runs entirely in the browser tab: React 19, TypeScript,
 Vite, no backend. One seed and a day counter decide the whole run, which is why every shared link
@@ -17,39 +52,6 @@ replays exactly, and why the balance sweeps can measure the same game a player i
 Runs, seeds and bug reports also live on Discord: **https://discord.gg/u98XR5qXaf**.
 `#how-to-play` has the short guide, `#seeds-and-runs` collects replay links, every issue opened
 here is mirrored into `#bugs-and-balance`, and published releases are posted in `#announcements`.
-
-## Quick start
-
-```bash
-npm install
-npm run dev      # Vite dev server; open the printed http://127.0.0.1:5173
-npm run build    # tsc -b && vite build into dist/
-npm run preview  # serve the production build
-```
-
-Deploying is static hosting: point itch.io (HTML5), Vercel, Netlify or GitHub Pages at the contents
-of `dist/`. There is no server, no database and no key to configure.
-
-## Hosting: GitHub Pages (or any static host)
-
-`vite.config.ts` sets `base: "./"`, so one `dist/` works at a domain root and under GitHub Pages'
-project subpath (`https://<user>.github.io/<repo>/`). Every public file is addressed through
-`src/assetUrl.ts`, because a path built at runtime cannot be rewritten by the bundler.
-
-`.github/workflows/deploy.yml` runs `npm ci`, `npm test` and `npm run build` on every push to `main`
-(and on demand from the Actions tab), then publishes `dist/` with `actions/upload-pages-artifact`
-and `actions/deploy-pages`. Enable it once under **Settings → Pages → Build and deployment →
-Source: GitHub Actions**, or with:
-
-```bash
-gh api -X POST repos/:owner/:repo/pages -f build_type=workflow
-```
-
-A static host has no `/api/intel`, so the live news desk is opt-in there: in a production build the
-endpoint is empty and the desk keeps the simulation's own bulletins — no failed request in the
-console. To host the desk as well, deploy `api/intel.ts` (Vercel, Cloudflare Workers) and build with
-`VITE_INTEL_ENDPOINT=https://your-host/api/intel`. The model key stays server-side in
-`GEMINI_API_KEY`; never prefix it with `VITE_`, which would inline it into the bundle.
 
 ## The two chairs
 
@@ -121,6 +123,42 @@ The engine starts on your first gesture and stays silent in a browser that block
 | Arrow keys (map) | Roving cursor between regions |
 
 Shortcuts stay quiet while an input, select or textarea has focus, and whenever Ctrl/Cmd/Alt is held.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev      # Vite dev server; open the printed http://127.0.0.1:5173
+npm run build    # tsc -b && vite build into dist/
+npm run preview  # serve the production build
+npm run check    # test + build + ui:gate + the calibration sweep
+```
+
+The seed links above work against the dev server too — same `?seed=…` query, `http://127.0.0.1:5173/?seed=12&origin=usa&pathogen=bacteria&difficulty=normal&play=1`.
+
+Deploying is static hosting: point itch.io (HTML5), Vercel, Netlify or GitHub Pages at the contents
+of `dist/`. There is no server, no database and no key to configure.
+
+## Hosting: GitHub Pages (or any static host)
+
+`vite.config.ts` sets `base: "./"`, so one `dist/` works at a domain root and under GitHub Pages'
+project subpath (`https://<user>.github.io/<repo>/`). Every public file is addressed through
+`src/assetUrl.ts`, because a path built at runtime cannot be rewritten by the bundler.
+
+`.github/workflows/deploy.yml` runs `npm ci`, `npm test` and `npm run build` on every push to `main`
+(and on demand from the Actions tab), then publishes `dist/` with `actions/upload-pages-artifact`
+and `actions/deploy-pages`. Enable it once under **Settings → Pages → Build and deployment →
+Source: GitHub Actions**, or with:
+
+```bash
+gh api -X POST repos/:owner/:repo/pages -f build_type=workflow
+```
+
+A static host has no `/api/intel`, so the live news desk is opt-in there: in a production build the
+endpoint is empty and the desk keeps the simulation's own bulletins — no failed request in the
+console. To host the desk as well, deploy `api/intel.ts` (Vercel, Cloudflare Workers) and build with
+`VITE_INTEL_ENDPOINT=https://your-host/api/intel`. The model key stays server-side in
+`GEMINI_API_KEY`; never prefix it with `VITE_`, which would inline it into the bundle.
 
 ## Build, test & balance
 
