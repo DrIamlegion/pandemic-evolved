@@ -1106,3 +1106,7 @@ geselecteerd is — bewust: de marker ligt in de kaart, de kaart ligt onder de H
 **Metingen.** `npm test` 294/294, `npm run ui:gate` 5/5, `npm run check` blijft 222/288, en
 `npm run build:itch` levert 39 bestanden (38,1 MB) met `favicon.svg` in de zip. De simulatie is
 niet aangeraakt.
+
+**Release.** v1.2.0 staat als annotated tag met een GitHub Release die de itch-zip meelevert;
+Pages en itch.io serveren dezelfde bundel (`assets/index-CEJhamT7.js`), dus een bugrapport uit
+welke van de twee dan ook hoort bij dezelfde build.
