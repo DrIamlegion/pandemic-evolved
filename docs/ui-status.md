@@ -1,6 +1,6 @@
 # pandemic-evolved — UI-status
 
-*Schermen, componenten, stijl en de scheiding tussen simulatie en beeld. Status per 30 november 2026 — **v1.1** (veldrapport en de twee deuren naar de community, zie §10).*
+*Schermen, componenten, stijl en de scheiding tussen simulatie en beeld. Status per 1 december 2026 — **v1.2** (daily seed, challenge-link en de tactische laag, zie §11).*
 
 Dit document beschrijft de gebruikersinterface van het spel: welke schermen er zijn en hoe `App.tsx`
 ertussen schakelt, wat elk component doet en welke staat het uit `src/game/` leest, hoe de lay-out en
@@ -1071,3 +1071,38 @@ uitkomst per stoel.
 
 **Metingen.** `npm test` 292/292, `npm run ui:gate` 5/5, `npm run check` blijft 222/288 met de
 cure-sweep groen — de simulatie is niet aangeraakt; alles in deze pass is UI, tekst en configuratie.
+
+---
+
+## 11. v1.2 — de daily seed, de challenge-link en de tactische laag
+
+**Eén definitie van vandaag.** De Discord-bot leidt de daily seed af uit de UTC-datum
+(SHA-256 over `pandemic-evolved:<YYYY-MM-DD>`); de UI rekende tot v1.1 met een eigen sync-formule.
+Twee formules naast elkaar is twee keer "vandaag". `src/game/daily.ts` doet nu hetzelfde werk als
+de Worker — `dailyPlan()` is async omdat WebCrypto async is — en levert seed, pathogeen, difficulty,
+patiëntnul en het label. De setup toont `▶ DAILY SEED` met die regel eronder
+(`#52994 · Bacteria · Normal · Southern Africa`) en start de run in één klik, ook als pathogeen of
+difficulty nog op slot staan: de daily-links van de bot openen dezelfde outbreak-stoel, dus dat gat
+bestond al en is niet nieuw. `scripts/ui.test.mjs` vergelijkt de uitkomst met de `dailyConfig` van
+de Worker zelf, voor vandaag en twee andere dagen.
+
+**De link achter de run.** Het After-Action Report eindigde op een kale spellink; sinds v1.2 staat
+er `**▶ PLAY THIS RUN**` met de challenge-URL (`?seed=…&origin=…&pathogen=…&difficulty=…&beat=…`,
+anders de share-URL, anders de spellink). Wie de summary in Discord plakt, plakt meteen een
+replay. De challenge-link wordt in de tests heen en terug gelezen.
+
+**De tactische laag.** 1px hoekbrackets op de HUD-telemetriek, de setup-plaat en het Strain
+Dossier, een hex-veld op 5% achter de setup, kleurtransities op hover en unlock, en een
+buildstempel `v1.2` rechts in de setup-voet. De brackets staan op 42%/38% van `--holo`/`--dna`
+zonder glow: de frozen palette in §3/§4 verbiedt neon, dus "illuminated" is hier accentkleur.
+Alles zit in pseudo-elementen en lagen ín bestaande boxen, zodat geen enkele breedte, hoogte of
+padding verschuift — `npm run ui:gate` blijft 5/5 op dezelfde maten.
+
+**De kaart.** Een crimson `infection-ember`-laag onder de amberen haze, een warmere heatmap-ramp
+en een glow die per heat van amber naar crimson loopt; het geselecteerde land pingt een radarring
+(rood in de setup, staalblauw in een run). De ring valt achter de nieuwskaart als die regio
+geselecteerd is — bewust: de marker ligt in de kaart, de kaart ligt onder de HUD.
+
+**Metingen.** `npm test` 294/294, `npm run ui:gate` 5/5, `npm run check` blijft 222/288, en
+`npm run build:itch` levert 39 bestanden (38,1 MB) met `favicon.svg` in de zip. De simulatie is
+niet aangeraakt.
