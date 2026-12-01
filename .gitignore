@@ -42,5 +42,5 @@ Thumbs.db
 npm-debug.log*
 
 # The trailer master lives on this machine for the YouTube upload; the repo ships the game, not
-# 40 MB of intermediate video.
+# the video that advertises it.
 docs/trailer.mp4
