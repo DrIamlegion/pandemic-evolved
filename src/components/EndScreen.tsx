@@ -9,6 +9,7 @@ import { everInfected } from "../game/sim";
 import type { Totals } from "../game/sim";
 import type { GameState } from "../game/types";
 import { Sparklines } from "./Sparklines";
+import { BrandLogo } from "./BrandLogo";
 import { caseFile } from "../game/casefile";
 import { runSummaryLine } from "../game/storage";
 import { DISCORD_BUG_CHANNEL } from "../config";
@@ -190,9 +191,14 @@ export function EndScreen({
               ? "THE PROGRAMME FAILED"
               : "CURE COMPLETED"}
         </div>
-        <h2 className="end-title" ref={titleRef} tabIndex={-1}>
-          {title}
-        </h2>
+        {/* The badge in the report's head, small enough to sit with the outcome rather than crown
+            it: 28px lines up with the 27px headline beside it. */}
+        <div className="end-head">
+          <BrandLogo size={28} />
+          <h2 className="end-title" ref={titleRef} tabIndex={-1}>
+            {title}
+          </h2>
+        </div>
         <p className="end-sub">
           {cureSide
             ? won

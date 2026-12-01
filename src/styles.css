@@ -98,12 +98,11 @@ button {
   line-height: 1;
 }
 
-/* The mark from `BrandMark.tsx`: the same particle the community tile carries. It rides at the
-   size of the type it sits beside — 13px next to the setup's 10px kicker, 17px in the command
-   bar — so it reads as a stamp on the wordmark rather than a second heading. */
-.brand-emblem {
-  width: 16px;
-  height: 16px;
+/* The mark from `BrandLogo.tsx`: the tile's badge, hexagon and core. Its size comes from the
+   component's `size` prop (20px in the command bar, 28px on the result card, 38px in the setup
+   lockup), so this only keeps it from being squeezed by the type it sits beside. */
+.brand-logo {
+  display: block;
   flex: 0 0 auto;
 }
 
@@ -965,15 +964,17 @@ button {
   white-space: nowrap;
 }
 
-.start-emblem {
-  display: block;
-  margin-bottom: 8px;
+.start-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
 }
 
-.start-emblem .brand-emblem {
-  display: block;
-  width: 15px;
-  height: 15px;
+/* The lockup owns the air above the title; the heading keeps none of its own, or the badge would
+   sit high against a line that had a top margin. */
+.start-lockup .start-title {
+  margin: 0;
 }
 
 .start-title {
@@ -1269,6 +1270,20 @@ button {
 
 .end-card.lost .end-title {
   color: var(--cure);
+}
+
+/* The badge and the outcome are one line: the mark never pushes the headline down, and the card's
+   own air above and below it stays exactly where the kicker and the subtitle expect it. */
+.end-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+
+.end-head .end-title {
+  margin: 0;
 }
 
 .end-title {
@@ -7233,11 +7248,6 @@ button {
   letter-spacing: 0.14em;
   color: #f0f4f8;
   white-space: nowrap;
-}
-
-.hud-title .brand-emblem {
-  width: 17px;
-  height: 17px;
 }
 
 .hud-mode {

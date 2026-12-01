@@ -4,7 +4,7 @@ import type { GameState } from "../game/types";
 import { detectionRisk } from "../game/sim";
 import { DISCORD_INVITE_URL } from "../config";
 import { AudioToggle } from "./AudioToggle";
-import { BrandMark } from "./BrandMark";
+import { BrandLogo } from "./BrandLogo";
 import { DnaHelix } from "./DnaHelix";
 import type { Totals } from "../game/sim";
 
@@ -50,7 +50,7 @@ export function TopBar({
     <header className="hud">
       <div className="hud-brand">
         <span className="hud-title">
-          <BrandMark />
+          <BrandLogo size={20} />
           PANDEMIC EVOLVED
         </span>
         {/* The mode is a status line under the title, not a badge beside it: one dot that breathes,

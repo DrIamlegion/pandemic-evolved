@@ -18,7 +18,7 @@ import {
   pathogenUnlocked,
   scenarioUnlocked,
 } from "../game/progress";
-import { BrandMark } from "./BrandMark";
+import { BrandLogo } from "./BrandLogo";
 import { DISCORD_INVITE_URL } from "../config";
 import { AudioToggle } from "./AudioToggle";
 import { MapView } from "./MapView";
@@ -175,14 +175,9 @@ export function StartScreen({
         <div className="setup-panel">
           <div className="start-head">
             <div className="start-top">
-              {/* The mark rides above the kicker, not inside it: 10px of letterspaced caps already
-                  filled the row, and the emblem pushed "OUTBREAK COMMAND" onto two lines. */}
-              <div>
-                <span className="start-emblem">
-                  <BrandMark />
-                </span>
-                <div className="start-kicker">OUTBREAK COMMAND</div>
-              </div>
+              {/* The kicker keeps the row to itself: the mark now rides in the lockup below, at
+                  38px, where it stamps the wordmark instead of hovering as a 15px dot. */}
+              <div className="start-kicker">OUTBREAK COMMAND</div>
               <div className="start-tools">
                 <AudioToggle variant="start" />
                 {onFieldManual && (
@@ -198,9 +193,14 @@ export function StartScreen({
                 )}
               </div>
             </div>
-            <h1 className="start-title" tabIndex={-1} ref={titleRef}>
-              PANDEMIC<span>EVOLVED</span>
-            </h1>
+            {/* One lockup: the badge left of the wordmark. 38px is the size at which the hexagon
+                still reads as a hexagon, and the 424px panel has the width beside the title. */}
+            <div className="start-lockup">
+              <BrandLogo size={38} />
+              <h1 className="start-title" tabIndex={-1} ref={titleRef}>
+                PANDEMIC<span>EVOLVED</span>
+              </h1>
+            </div>
             <p className="start-tag">
               {mode === "cure"
                 ? "You are the world. Fund the response, vaccinate the living and hold the line."
