@@ -83,6 +83,26 @@
             { "role": "@everyone", "deny": ["SEND_MESSAGES", "ADD_REACTIONS"] },
             { "role": "Moderator", "allow": ["SEND_MESSAGES"] }
           ]
+        },
+        {
+          "name": "📺-youtube",
+          "type": "announcement",
+          "topic": "The trailer and every new video. Subscribe: youtube.com/@PandemicEvolved",
+          "overwrites": [
+            {
+              "role": "@everyone",
+              "deny": [
+                "SEND_MESSAGES",
+                "ADD_REACTIONS"
+              ]
+            },
+            {
+              "role": "Moderator",
+              "allow": [
+                "SEND_MESSAGES"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -187,13 +207,20 @@
       "channel": "📌-start-here",
       "content": "## Pandemic: Evolved\nTwo chairs, one outbreak. You are the strain, or you are the world response. Both chairs play the same outbreak and the same seed; the other side is simulated, not scripted.\n\n## How to share a run\nEvery run is a seed and a day. Paste the card exactly as the game copies it:\n`Seed #12345 · Virus · Brutal · Day 184`\nand the replay link that rebuilds that state, paused:\n`?seed=12345&day=184&origin=usa&pathogen=virus&difficulty=brutal`\nAdd `play=1` to the link to keep the run going instead of pausing it.\n\n## Reporting a bug\nSeed, day, origin, pathogen, difficulty, chair — what you expected, what happened, and a screenshot. The `?seed=` link is worth more than a paragraph: it puts a moderator in the same run you were in.\n\n## Balance\nThe simulation's constants are frozen behind measured sweeps, so \"make it easier\" is not a fix on its own. Bring a seed and a day count, and the discussion starts there.\n\n## Rules\n1. Be decent. No harassment, slurs, or piling on — in a game about killing a world, the people here are still people.\n2. English in public channels, so everyone can follow the run.\n3. Keep it in the right channel: bugs in #🐞-bugs-and-balance, screenshots in #📸-screenshots, runs in #🧬-seeds-and-runs.\n4. Back a claim with a run. \"The cure clock is unfair\" without a seed, day and difficulty is a mood, not a report.\n5. No piracy, key resale, ads or unsolicited self-promotion. Ask a moderator before posting your own project.\n6. Spoilers for new content go behind a spoiler tag for the first week after a build.\n7. Do not impersonate staff or other players.\n8. A moderator's call is final in the moment; appeal it in a DM, not in the channel."
     }
+,
+    {
+      "channel": "📺-youtube",
+      "pin": true,
+      "content": "## 📺 Pandemic: Evolved on YouTube\nThe 25-second trailer, then a short video per milestone.\n\n▶ **Watch the trailer** — https://www.youtube.com/watch?v=uAqX57GC79c\n🔔 **Subscribe** — https://www.youtube.com/@PandemicEvolved\n\nNew videos get posted in this channel. The seed in a video is the same number as that day's post in #📅-daily-seed.\n\nPlay free: https://driamlegion.itch.io/pandemic-evolved\nMirror: https://driamlegion.github.io/pandemic-evolved/"
+    }
   ],
   "welcomeScreen": {
     "description": "Pick a chair, share a seed, argue about the cure clock.",
     "channels": [
       { "channel": "📌-start-here", "description": "Rules and how to share a run" },
       { "channel": "💬-general", "description": "Talk about the run you are in" },
-      { "channel": "🧬-seeds-and-runs", "description": "Post a seed and its replay link" }
+      { "channel": "🧬-seeds-and-runs", "description": "Post a seed and its replay link" },
+      { "channel": "📺-youtube", "description": "Watch the 25-second trailer" }
     ]
   },
   "onboarding": {
