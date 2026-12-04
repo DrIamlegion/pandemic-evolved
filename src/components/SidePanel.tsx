@@ -260,11 +260,19 @@ export function SidePanel({
   // starts with its origin selected on the map, which is the game's own state rather than a request
   // to read a country — so the effect below only follows a pick the player makes afterwards.
   const [section, setSection] = useState<RailSection>(initialTab ?? "actions");
+  // On a phone the rail is a bottom sheet: collapsed to its grip so the map keeps the window, and
+  // opened over the map when a room is asked for. On a desktop shell the grip is not in the flow at
+  // all (styles.css hides it above 900px) and this state changes nothing.
+  const [sheetOpen, setSheetOpen] = useState(false);
   // Picking a country is a request to read it, so the rail follows the map into the region room.
   // Only a change does that: opening a state with a country already picked stays where it was.
+  // A pick also opens the sheet, because a collapsed grip would otherwise swallow the dossier.
   const lastPicked = useRef<string | null>(pickedRegion ?? null);
   useEffect(() => {
-    if (pickedRegion && pickedRegion !== lastPicked.current) setSection("region");
+    if (pickedRegion && pickedRegion !== lastPicked.current) {
+      setSection("region");
+      setSheetOpen(true);
+    }
     lastPicked.current = pickedRegion ?? null;
   }, [pickedRegion]);
   const pathogen = PATHOGENS[st.pathogen];
@@ -836,7 +844,11 @@ export function SidePanel({
   const summaryInfected = Math.min(1, allPeople.infected / Math.max(1, allPeople.pop));
 
   return (
-    <aside className={variant === "lab" ? "lab-body" : "sidebar"}>
+    <aside
+      className={
+        variant === "lab" ? "lab-body" : `sidebar${sheetOpen ? " is-sheet-open" : ""}`
+      }
+    >
       {variant === "lab" ? (
         <>
           {/* SPECIMEN BAY — what the strain is right now: the lens, its genome, its three biometric
@@ -1011,6 +1023,24 @@ export function SidePanel({
         </>
       ) : (
         <>
+          {/* The sheet's grip: on a phone this is the whole rail while it is collapsed, and the
+              same three rooms open over the map once it is tapped. Above 900px the grip is hidden
+              and the rail is always open, exactly as it was before v1.3. */}
+          <button
+            type="button"
+            className="side-grip"
+            aria-expanded={sheetOpen}
+            aria-controls={`side-panel-${section}`}
+            title={sheetOpen ? "Fold the orders away" : "Open the orders over the map"}
+            onClick={() => {
+              playUiClick();
+              setSheetOpen((open) => !open);
+            }}
+          >
+            <span className="sg-handle" aria-hidden="true" />
+            <span className="sg-label">ORDERS · {section.toUpperCase()}</span>
+            <span className="sg-hint">{sheetOpen ? "FOLD" : "OPEN"}</span>
+          </button>
           <div className="side-tabs" role="tablist" aria-label="Rail">
             {RAIL_SECTIONS.map(({ id, label }) => (
               <button

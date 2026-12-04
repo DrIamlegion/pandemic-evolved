@@ -460,11 +460,11 @@ test("the clipboard block is the category, the words and the diagnostics", () =>
   const text = ui.bugReport.bugReportMarkdown({
     category: "audio",
     description: "  Muting twice kills the music  ",
-    diagnostics: ["App: Pandemic: Evolved v1.2", "Viewport: 1440×900"],
+    diagnostics: ["App: Pandemic: Evolved v1.3", "Viewport: 1440×900"],
   });
   assert.ok(text.startsWith("**BUG LOG // AUDIO / CONTROLS**"));
   assert.ok(text.includes("Muting twice kills the music"), "the description is trimmed, not rewritten");
-  assert.ok(text.includes("- App: Pandemic: Evolved v1.2"));
+  assert.ok(text.includes("- App: Pandemic: Evolved v1.3"));
   assert.ok(text.includes("#bug-reports"), "the block says where it belongs");
   assert.ok(!text.includes("\n\n\n"), "no run of blank lines");
 
@@ -502,7 +502,7 @@ test("the GitHub link carries the template, the title and the diagnostics", () =
   assert.equal(parsed.searchParams.get("title"), "[Bug] Visual / Map: Rail jumps");
   const body = parsed.searchParams.get("body");
   assert.ok(body.includes("Rail jumps"));
-  assert.ok(body.includes("- App: Pandemic: Evolved v1.2"), "the body is the markdown block");
+  assert.ok(body.includes("- App: Pandemic: Evolved v1.3"), "the body is the markdown block");
 });
 
 test("the outcome reads from the chair that was played", () => {
@@ -536,7 +536,7 @@ test("the after-action post closes on a playable challenge link", () => {
     runUrl,
     synergies: ["Clotting + Necrosis", "Airborne + Waterborne"],
   });
-  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.2**"));
+  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.3**"));
   assert.ok(text.includes("- Outcome: OUTBREAK COMPLETE"));
   assert.ok(text.includes("- Chair: Bacteria · Normal"), "the pathogen and the difficulty");
   assert.ok(text.includes(`- Origin: United States · ended day ${st.day}`));

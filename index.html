@@ -2,13 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- `viewport-fit=cover` is what lets the standalone app paint under the notch; the screens
+         pad themselves with `env(safe-area-inset-*)` (see the v1.3 block in src/styles.css). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>PANDEMIC: EVOLVED — Outbreak Command</title>
     <meta
       name="description"
       content="A pathogen strategy simulation: evolve a disease, spread it across the world and outrun the global cure — or take the world's chair and fund the response."
     />
-    <meta name="theme-color" content="#101317" />
+    <meta name="theme-color" content="#0a0d12" />
     <meta name="color-scheme" content="dark" />
     <meta property="og:title" content="PANDEMIC: EVOLVED — Outbreak Command" />
     <meta
@@ -22,6 +24,15 @@
          so the favicon cannot drift from `BrandLogo.tsx`. Relative on purpose — `base: "./"` has
          to keep working under a project subpath, and the itch archive ships the same file. -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <!-- "Add to Home Screen": the manifest is what makes the app standalone, and the icons are
+         rendered from the same BSL-4 mark the favicon draws. Relative on purpose — `base: "./"`
+         has to keep working under a project subpath, and the itch archive ships the same files. -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Pandemic" />
   </head>
   <body>
     <div id="root"></div>

@@ -13043,3 +13043,674 @@ a.start-manual {
     opacity: 0.3;
   }
 }
+/* ============================================ v1.3: the phone shell and "Add to Home Screen"
+   A phone cannot scroll a 1440px instrument panel sideways: at 390px the rail sat off screen and
+   the map was 1024px wide inside a 390px window. Below 900px the composition becomes one column
+   and the rail becomes a bottom sheet. Every override lives inside this one query, so a window
+   wider than 900px still measures the same BSL-4 desktop composition it measured before v1.3. */
+
+/* The sheet's grip is the phone's rail handle: on a desktop shell the rail is always open and the
+   grip is not in the flow at all. */
+.side-grip {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  /* The 1023px "keep 1024px and let the window scroll" floor is the one rule a phone cannot live
+     with: with it in place the map is 1024px wide inside a 390px window. */
+  body {
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+
+  .game {
+    min-width: 0;
+    height: 100dvh;
+  }
+
+  /* Touch is not a pointer: nothing the run needs may be a hover-only chip or a 28px target. Each
+     of these is at least 44x44, and `touch-action: manipulation` drops the 300ms tap delay. */
+  .side-tab,
+  .hud-chip,
+  .speed-btn,
+  .layout-switch,
+  .opc-cta,
+  .rr-breach-btn,
+  .tc-cure-btn,
+  .lab-back,
+  .lab-tab,
+  .lf-case,
+  .begin-btn,
+  .daily-run-btn,
+  .sb-continue,
+  .sb-new,
+  .diff-pill,
+  .scenario-pill,
+  .start-manual,
+  .origin-select,
+  .gene,
+  .side-option,
+  .choice-card,
+  .map-bubble,
+  .map-sample,
+  .region-label,
+  .field-input,
+  .audio-toggle,
+  .news-close {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .side-tab,
+  .hud-chip,
+  .speed-btn,
+  .map-bubble,
+  .news-close {
+    min-width: 44px;
+  }
+
+  /* ------------------------------------------------------------------ the setup */
+  .start {
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .save-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+
+  .sb-actions {
+    flex-wrap: wrap;
+  }
+
+  .sb-line {
+    overflow-wrap: anywhere;
+  }
+
+  /* The card and the plate stack instead of sharing a row: the briefing is the full width and the
+     plate keeps a fixed share of the window under it, so the briefing scrolls. */
+  .start-stage {
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .setup-panel {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+    padding: 16px;
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    padding-right: calc(16px + env(safe-area-inset-right, 0px));
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .start-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .start-kicker,
+  .start-tag,
+  .field-note,
+  .start-version {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .start-title {
+    font-size: 30px;
+  }
+
+  .start-title span {
+    font-size: 15px;
+    letter-spacing: 0.34em;
+  }
+
+  .start-tag {
+    max-width: none;
+  }
+
+  .side-option {
+    padding: 12px;
+  }
+
+  .side-pick {
+    gap: 8px;
+  }
+
+  .setup-map {
+    flex: 0 0 auto;
+    height: 38dvh;
+    min-height: 200px;
+    padding: 6px;
+  }
+
+  /* One line of hint over a 390px plate was clipped: the sentence wraps inside the plate. */
+  .setup-map .origin-hint {
+    white-space: normal;
+    max-width: calc(100% - 24px);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* The foot is pinned to the panel on a desktop shell because the panel scrolls under it. On a
+     phone the whole briefing is one column: pinned, the foot covered the title and the origin
+     field in a 390px-tall landscape window, so it stays where it is written. */
+  .setup-actions {
+    position: static;
+    padding: 10px 0 0;
+  }
+
+  /* ------------------------------------------------------------ instrument bar */
+  /* The desktop bar is four columns of one line. On a phone it becomes two bands: identity and the
+     speed chips, then the strain, then the readouts the thumb swipes sideways. */
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    min-height: 0;
+    padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px
+      calc(10px + env(safe-area-inset-left, 0px));
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+
+  .hud-brand {
+    flex: 1 1 160px;
+    gap: 5px;
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .hud-title {
+    font-size: 12.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .hud-brand-row {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+
+  .hud-brand-link {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding-left: 8px;
+  }
+
+  .hud-groups {
+    flex: 0 0 auto;
+    order: 2;
+    gap: 6px;
+  }
+
+  /* The theatre is a desktop composition and a phone plays the classic shell: the layout switch
+     leaves the header rather than offering a shell the phone does not measure. */
+  .hud-groups .hud-group:last-child {
+    display: none;
+  }
+
+  .hud-group-label {
+    display: none;
+  }
+
+  .hud-strain {
+    flex: 1 1 100%;
+    order: 3;
+    max-width: none;
+    padding-top: 2px;
+  }
+
+  .hud-strain-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Five readouts wrapped into rows instead of a strip the thumb has to discover: a strip cut
+     the fifth one mid-label, and a cut label is what reads as a broken bar. */
+  .hud-stats {
+    flex: 1 1 100%;
+    order: 4;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .hud-stat {
+    flex: 1 1 92px;
+    min-width: 0;
+    padding: 5px 0;
+    border: 0;
+    background: none;
+  }
+
+  .hud-stat:has(.hud-day),
+  .hud-stat-cure {
+    flex: 1 1 132px;
+  }
+
+  .hud-value {
+    font-size: 17px;
+  }
+  /* ------------------------------------------------------- the world and the rail */
+  /* The sheet sits *over* the plate rather than under it: a drawer that took its own height out
+     of the column left the map 76px tall at 390x844 and 14px in landscape. Positioned, the map
+     keeps the whole window and the sheet slides over its foot. */
+  .stage {
+    position: relative;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .map-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .game:not(.game-open) .map-area > .map-svg {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    max-height: 100%;
+  }
+
+  /* The strip keeps its own width so the paused badge stays its neighbour instead of being
+     painted on: full-width, the two boxes overlapped at 393px and "PAUSED" sat in the readout. */
+  .map-sys {
+    top: 8px;
+    left: 8px;
+    right: auto;
+    max-width: calc(100% - 128px);
+    gap: 6px;
+    font-size: 10px;
+  }
+
+  .map-sys .sys-txt {
+    overflow-wrap: anywhere;
+  }
+
+  .map-bubble {
+    width: 44px;
+    height: 44px;
+    font-size: 12px;
+  }
+
+  /* The insert was sized against a 1024px game; on a phone it spans the plate it sits on. */
+  .news-report,
+  .news-report.news-beside-card {
+    left: 8px;
+    right: 8px;
+    /* Above the folded grip, so the insert is not the first thing the sheet covers. */
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+  }
+
+  .news-headline,
+  .news-meta,
+  .news-body,
+  .news-close {
+    overflow-wrap: anywhere;
+  }
+
+  .news-live {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  /* The rail: one sheet at the foot of the stage. Collapsed it is the grip alone (~44px), so the map
+     keeps the window and stays interactive; opened it takes at most 60dvh and its own body scrolls.
+     The 132px floor is what keeps a phone in landscape (390px tall) showing the map above the sheet.
+     The three rooms are the same tabs the desktop rail prints. */
+  .sidebar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    width: 100%;
+    max-height: min(60dvh, calc(100% - 132px));
+    min-height: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 12px 12px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -18px 40px -28px #000;
+  }
+
+  .side-grip {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font: 11px var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .sg-handle {
+    flex: none;
+    width: 34px;
+    height: 4px;
+    border-radius: 2px;
+    background: #3b4551;
+  }
+
+  .sg-hint {
+    margin-left: auto;
+    color: var(--t3);
+    font-size: 10px;
+  }
+
+  .sidebar:not(.is-sheet-open) > :not(.side-grip) {
+    display: none;
+  }
+
+  .side-tabs {
+    padding: 8px 10px;
+  }
+
+  .side-body {
+    overscroll-behavior-y: contain;
+  }
+
+  /* --------------------------------------------------------------- the theatre */
+  /* The four corners become two compact bands over the plate. Every number the desktop prints is
+     still printed; only the air around the cards is tighter. */
+  .theatre-chrome {
+    --tc-edge: 8px;
+    --tc-top: 8px;
+  }
+
+  .tc-tl {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: 58%;
+  }
+
+  .tc-tr {
+    top: calc(var(--tc-top) + env(safe-area-inset-top, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    max-width: 38%;
+  }
+
+  .tc-cure {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tc-world {
+    min-width: 0;
+  }
+
+  .tc-strain-name,
+  .tc-strain-meta {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tc-bl {
+    bottom: calc(var(--tc-edge) + env(safe-area-inset-bottom, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+  }
+
+  .tc-br {
+    bottom: calc(var(--tc-edge) + env(safe-area-inset-bottom, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+
+  .tc-news {
+    bottom: calc(var(--tc-edge) + 60px + env(safe-area-inset-bottom, 0px));
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    transform: none;
+  }
+
+  .tc-news-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .speed-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The layout switches sit above the plate in the desktop shell; on a phone they wrap into one row
+     above the news line instead of reaching into the corners. */
+  .theatre-toggles {
+    top: auto;
+    bottom: calc(var(--tc-edge) + 60px + 34px + env(safe-area-inset-bottom, 0px));
+    left: 8px;
+    right: 8px;
+    transform: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .theatre > .paused-badge {
+    bottom: calc(var(--tc-edge) + 44px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* ---------------------------------------------------------------- laboratory */
+  /* Below 900px the page is one document that scrolls: the header (sticky), the bay, the matrix
+     and the footer in that order. The desktop page is a grid with a docked footer, and on a phone
+     that footer was painted under the matrix's own tabs — a scroll is the layout a phone reads. */
+  .lab-screen {
+    display: block;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  /* The header is a grid on a desktop strip; as one flowing row it wraps instead. A grid here
+     squeezed the clock into a 25px column, and the vertical letters that made were the closest a
+     phone got to reading "CLOCK HELD". */
+  .lab-header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    height: auto;
+    min-height: 48px;
+    padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px
+      calc(10px + env(safe-area-inset-left, 0px));
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+
+  .lab-clock,
+  .lab-complexity {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .lab-complexity {
+    margin: 0;
+  }
+
+  .lab-purse {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  /* The body is the page's own flow now: the page scrolls, the body does not, so there is no
+     inner scrollport for the footer to be painted over. */
+  .lab-body {
+    position: static;
+    display: block;
+    min-height: 0;
+    padding-bottom: 0;
+    overflow: visible;
+  }
+
+  /* The five rooms wrap onto a second row instead of a strip the thumb has to discover: a strip
+     cut "ABILITIES" mid-word, and a cut label reads as a broken tab. The page body scrolls. */
+  .lab-tabs {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .lab-tab {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+  }
+
+  /* The bench's own protocols (align, titrate, the pinned EVOLVE) are thumbs too, including the
+     two that carry no class of their own. */
+  .lab-body button,
+  .lab-footer button,
+  .dossier-cta,
+  /* Same specificity as the workbench's own 38px rule, later in the file, so the phone wins. */
+  .wb-assay .dossier-cta {
+    min-height: 44px;
+  }
+
+  /* The bay, the matrix and the assay keep their own heights: the page body scrolls to them
+     instead of squeezing all three into one landscape window. */
+  .wb-bay,
+  .wb-matrix,
+  .wb-assay {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* The honeycomb keeps its own 104x114 nodes (well over 44px) and the stage scrolls to them,
+     rather than squeezing them under a thumb. */
+  .lat-stage {
+    min-height: 44dvh;
+  }
+
+  .lat-dossier {
+    width: 100%;
+  }
+
+  /* The footer is the page's last block in the flow: docked, it was painted under the matrix,
+     and a phone has the scroll for a last row. */
+  .lab-footer {
+    position: static;
+    flex-wrap: wrap;
+    min-height: 44px;
+    height: auto;
+    padding: 6px calc(10px + env(safe-area-inset-right, 0px))
+      calc(6px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+  }
+
+  /* --------------------------------------------------------------- the result */
+  .end-card {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 22px 16px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .end-title {
+    font-size: 26px;
+  }
+
+  .end-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .end-actions {
+    flex-wrap: wrap;
+  }
+
+  .end-actions button {
+    min-height: 44px;
+  }
+}
+
+/* A phone in landscape has 390px of height and no more: the header keeps the same readouts but
+   loses the air between them, so the map still owns the window it is played on. */
+@media (max-width: 900px) and (max-height: 500px) {
+  .hud {
+    gap: 4px 8px;
+    padding: 4px calc(8px + env(safe-area-inset-right, 0px)) 4px
+      calc(8px + env(safe-area-inset-left, 0px));
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  }
+
+  .hud-title {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .hud-mode {
+    font-size: 10px;
+  }
+
+  .hud-brand-link {
+    min-height: 44px;
+  }
+
+  .hud-strain-name {
+    font-size: 13px;
+  }
+
+  .hud-strain-meta {
+    font-size: 10px;
+  }
+
+  .hud-value {
+    font-size: 15px;
+  }
+
+  .hud-stat {
+    gap: 2px;
+    padding: 3px 0;
+  }
+
+  /* The 44px floor survives landscape too: a chip that fits the bar but not a thumb is not
+     a control on a phone. */
+  .speed-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .side-grip {
+    min-height: 44px;
+  }
+}
+
+/* A tooltip that opens on hover is dead on a touch screen: the same card opens on a tap instead
+   (HelpTip), and its host is visibly the thing that opens it. */
+@media (hover: none) {
+  .help-host {
+    cursor: pointer;
+  }
+
+  .help-tip {
+    max-width: calc(100vw - 24px);
+  }
+}
