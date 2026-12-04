@@ -13055,7 +13055,10 @@ a.start-manual {
   display: none;
 }
 
-@media (max-width: 900px) {
+/* A phone is not only narrow: a Pixel 7 on its side is 915 points wide, so a width-only query
+   left it in the desktop shell while the short-landscape block below styled a bar for a phone it
+   had never given the phone composition. The same shell therefore opens on a rotated phone too. */
+@media (max-width: 900px), (max-height: 500px) and (orientation: landscape) {
   /* The 1023px "keep 1024px and let the window scroll" floor is the one rule a phone cannot live
      with: with it in place the map is 1024px wide inside a 390px window. */
   body {
@@ -13798,7 +13801,8 @@ a.start-manual {
 
   .hud-brand-link,
   .hud-brand-row .audio-toggle.is-hud {
-    min-width: 0;
+    /* A 37px BUG is a link the thumb misses on the one edge a landscape bar has room for. */
+    min-width: 44px;
     min-height: 44px;
     padding: 0 8px;
   }
@@ -13863,10 +13867,10 @@ a.start-manual {
     min-height: 44px;
   }
 
-  /* The sheet's handle is the one control that floats over the plate, so it is the one that can
-     give height back: 40px still clears a thumb across a 900px edge and buys the map 4. */
+  /* The sheet's handle floats over the plate on the shortest window the game runs in. The 44px
+     floor is the same one every other control keeps: it costs the map 4px, not a thumb. */
   .side-grip {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
