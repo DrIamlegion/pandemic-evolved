@@ -13653,42 +13653,207 @@ a.start-manual {
 
 /* A phone in landscape has 390px of height and no more: the header keeps the same readouts but
    loses the air between them, so the map still owns the window it is played on. */
-@media (max-width: 900px) and (max-height: 500px) {
+/* ------------------------------------------------- narrow portrait: the bar as two lines */
+/* A phone is 375-430 points wide and the brand block shared its column with the speed chips: the
+   utility row had 212px for four controls, so DISCORD and BUG fell onto a second line and BUG sat
+   alone under it. The brand block dissolves into the bar (`display: contents`) instead of holding
+   its own column, which gives the utility row the full window width, and nothing is hidden or
+   shrunk below a thumb: identity and chips, then mode and the four controls, then the readouts. */
+@media (max-width: 600px) {
   .hud {
-    gap: 4px 8px;
-    padding: 4px calc(8px + env(safe-area-inset-right, 0px)) 4px
-      calc(8px + env(safe-area-inset-left, 0px));
-    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+    gap: 6px 10px;
+    padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 6px
+      calc(10px + env(safe-area-inset-left, 0px));
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
   }
 
+  .hud-brand {
+    display: contents;
+  }
+
+  /* 12px and a tighter track so "PANDEMIC EVOLVED" and the four speed chips share the first line
+     at 375: at 12.5/0.1em the title pushed the chips onto a line of their own and bought back
+     every pixel of height this block just saved. */
   .hud-title {
-    font-size: 11px;
-    letter-spacing: 0.06em;
+    order: 1;
+    flex: 0 0 auto;
+    gap: 6px;
+    max-width: 56vw;
+    font-size: 12px;
+    letter-spacing: 0.07em;
+  }
+
+  .hud-groups {
+    order: 2;
+    margin-left: auto;
   }
 
   .hud-mode {
-    font-size: 10px;
+    order: 3;
+    flex: 0 0 auto;
+    align-self: center;
   }
 
+  /* One line, always: the row is wider than the four controls and wrapping it is what put BUG
+     on its own row. At 375 it is 205px of controls beside a 125px mode line. */
+  .hud-brand-row {
+    order: 4;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  /* The 44px square stays: the row has room for four of them beside the mode line at 393 and at
+     375, and a target that fits the bar but not a thumb is not a control on a phone. */
   .hud-brand-link {
-    min-height: 44px;
+    min-width: 44px;
+    padding: 0 6px;
   }
 
-  .hud-strain-name {
-    font-size: 13px;
+  /* The switch keeps its 44px box and drops only its two words: the dot carries the state and the
+     aria-label still names it, which is what buys the fourth control its place on the row. */
+  .hud-brand-row .audio-toggle.is-hud {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
   }
 
-  .hud-strain-meta {
+  /* Two tight rows of readouts, not three: the cells lose their padding rather than their label. */
+  .hud-stats {
+    order: 5;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .hud-stat {
+    padding: 3px 0;
+  }
+
+  .hud-value {
+    font-size: 16px;
+  }
+}
+
+/* -------------------------------------------- short landscape: the bar as a slim strip */
+/* A phone on its side is 912 points wide, so `max-width: 900px` never matched it and the desktop
+   bar was still a four-column stack: 88px of bar plus a 45px grip left the plate 79% of a
+   browser-less window and under two thirds of one with Safari's bars showing. Keyed on the short
+   side instead: the same two bands as portrait (identity, mode, controls, chips — then every
+   readout on one line at 15px), 44px targets kept, and the plate takes what is left. */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* The desktop shell carries a 1024px floor so a dragged-narrow window keeps its columns. On a
+     912-point phone that floor is a horizontal scrollbar and 127px of the bar off-screen, so the
+     short side drops it exactly as the portrait block does. */
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .game {
+    min-width: 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-height: 0;
+    padding: 2px calc(8px + env(safe-area-inset-right, 0px)) 2px
+      calc(8px + env(safe-area-inset-left, 0px));
+    padding-top: calc(2px + env(safe-area-inset-top, 0px));
+  }
+
+  .hud-brand {
+    display: contents;
+  }
+
+  .hud-title {
+    order: 1;
+    flex: 0 0 auto;
+    gap: 6px;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .hud-mode {
+    order: 2;
+    flex: 0 0 auto;
+    align-self: center;
     font-size: 10px;
+  }
+
+  .hud-brand-row {
+    order: 3;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .hud-brand-link,
+  .hud-brand-row .audio-toggle.is-hud {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .hud-groups {
+    order: 4;
+    margin-left: auto;
+    gap: 6px;
+  }
+
+  /* The theatre switch is a desktop shell: it has no measurement on a phone's short side. */
+  .hud-groups .hud-group:last-child,
+  .hud-group-label {
+    display: none;
+  }
+
+  .hud-strain {
+    display: none;
+  }
+
+  /* One row of readouts, each label beside its number instead of above it: stacked cells cost 37px
+     and two rows cost 60, and the strip only has the height Safari's bars do not already own. */
+  .hud-stats {
+    order: 5;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .hud-stat {
+    flex: 0 1 auto;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 5px;
+    padding: 0;
+  }
+
+  .hud-cure-track {
+    width: 46px;
+    height: 4px;
+    align-self: center;
+  }
+
+  .hud-label {
+    white-space: nowrap;
+  }
+
+  .hud-stat:has(.hud-day),
+  .hud-stat-cure {
+    flex: 0 1 auto;
   }
 
   .hud-value {
     font-size: 15px;
-  }
-
-  .hud-stat {
-    gap: 2px;
-    padding: 3px 0;
   }
 
   /* The 44px floor survives landscape too: a chip that fits the bar but not a thumb is not
@@ -13698,8 +13863,10 @@ a.start-manual {
     min-height: 44px;
   }
 
+  /* The sheet's handle is the one control that floats over the plate, so it is the one that can
+     give height back: 40px still clears a thumb across a 900px edge and buys the map 4. */
   .side-grip {
-    min-height: 44px;
+    min-height: 40px;
   }
 }
 
