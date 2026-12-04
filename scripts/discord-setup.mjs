@@ -87,6 +87,8 @@ const TYPES = { text: 0, voice: 2, announcement: 5, forum: 15 };
 const MUTED_ROLE = "Muted";
 /** A muted member is stopped per channel: Discord roles only grant, they cannot deny. */
 const MUTE_DENY = ["SEND_MESSAGES", "SEND_MESSAGES_IN_THREADS", "ADD_REACTIONS", "CREATE_PUBLIC_THREADS", "SPEAK"];
+/** A retired channel keeps its history and stops taking posts: reading stays, writing ends. */
+const RETIRE_DENY = ["SEND_MESSAGES", "SEND_MESSAGES_IN_THREADS", "ADD_REACTIONS", "CREATE_PUBLIC_THREADS"];
 
 const bitfield = (names = []) => names.reduce((total, name) => total | (1n << BigInt(PERMISSIONS[name])), 0n).toString();
 const colour = (hex) => parseInt(String(hex).replace("#", ""), 16);
@@ -143,6 +145,19 @@ function validate() {
   }
   for (const message of BP.messages ?? []) {
     if (!channelNames.has(message.channel)) problems.push(`message targets unknown channel ${message.channel}`);
+  }
+  for (const entry of BP.retired ?? []) {
+    if (!entry.channel) problems.push("retired entry without a channel name");
+    for (const name of entry.deny ?? []) {
+      if (!(name in PERMISSIONS)) problems.push(`retire #${entry.channel}: unknown permission ${name}`);
+    }
+    // The redirect is one message: a channel that is being closed is the wrong place for a thread.
+    if (entry.redirect && entry.redirect.length > 2000) {
+      problems.push(`retire #${entry.channel}: the redirect must fit one message (2000 chars)`);
+    }
+    if (entry.topic && entry.topic.length > 1024) {
+      problems.push(`retire #${entry.channel}: topic over 1024 chars`);
+    }
   }
   for (const entry of BP.welcomeScreen?.channels ?? []) {
     if (!channelNames.has(entry.channel)) problems.push(`welcome screen names unknown channel ${entry.channel}`);
@@ -243,6 +258,14 @@ function printPlan() {
   for (const message of BP.messages ?? []) {
     const chunks = splitMessage(message.content).length;
     console.log(`\nPost in #${message.channel}: ${message.content.length} chars → ${chunks} message(s)${message.pin ? " (vastgepind)" : ""}`);
+  }
+  for (const entry of BP.retired ?? []) {
+    const steps = [
+      "read-only for @everyone",
+      "webhooks removed",
+      entry.redirect ? `redirect post${entry.pin ? " (vastgepind)" : ""}` : "",
+    ].filter(Boolean);
+    console.log(`\nRetire #${entry.channel}: ${steps.join(" · ")}`);
   }
   if (BP.onboarding) {
     console.log(`\nOnboarding (${BP.onboarding.mode ?? "default"}, default: ${(BP.onboarding.defaultChannels ?? []).join(", ")})`);
@@ -508,6 +531,11 @@ async function main() {
     for (const channel of category.channels ?? []) {
       await step(`#${channel.name}`, async () => {
         const type = TYPES[channel.type];
+        // Matched before the body is built: a forum's tags are snowflakes, and sending the names alone
+        // makes Discord delete the old tags and mint new ids, which un-files every post already tagged.
+        const existing =
+          byName(channel.name, type) ??
+          channels.find((entry) => entry.type === type && (channel.previous ?? []).includes(entry.name));
         const body = {
           name: channel.name,
           type,
@@ -516,19 +544,37 @@ async function main() {
         };
         if (channel.type !== "voice") body.topic = channel.topic ?? "";
         if (channel.slowmode) body.rate_limit_per_user = channel.slowmode;
-        if (channel.type === "forum") body.available_tags = (channel.tags ?? []).map((name) => ({ name }));
+        if (channel.type === "forum") {
+          // Discord stores `🖥️` as `🖥`: it drops the variation selector from an emoji tag name. Matching
+          // on the raw name therefore missed the saved tag on every run and minted a new id (which
+          // silently orphans the ids the issue workflow applies), so the comparison ignores U+FE0F.
+          const key = (name) => String(name).replace(/\uFE0F/g, "");
+          const savedTags = new Map((existing?.available_tags ?? []).map((tag) => [key(tag.name), tag]));
+          body.available_tags = (channel.tags ?? []).map((name) => {
+            const saved = savedTags.get(key(name));
+            // The stored spelling goes back, not the blueprint's: renaming a tag on every run is the
+            // same churn one step removed.
+            return saved ? { id: saved.id, name: saved.name, moderated: saved.moderated } : { name };
+          });
+        }
 
-        // A pictogram added to a channel name arrives as a rename: match the previous name so the
-        // run patches that channel instead of creating a second one beside it.
-        const existing =
-          byName(channel.name, type) ??
-          channels.find((entry) => entry.type === type && (channel.previous ?? []).includes(entry.name));
+        // A pictogram added to a channel name arrives as a rename: `existing` matched the previous
+        // name, so the run patches that channel instead of creating a second one beside it.
         // A channel's type is fixed at creation; sending it back on a PATCH is rejected.
         const patch = { ...body };
         delete patch.type;
+        // REQUIRE_TAG (1 << 4) is a channel flag, and channel create does not take one: it is set on
+        // the saved channel, and only when it is still off, so a re-run sends no change.
+        const wantsRequiredTag = channel.type === "forum" && channel.requireTag;
+        delete body.flags;
+        delete patch.flags;
         const saved = existing
           ? await api("PATCH", `/channels/${existing.id}`, patch)
           : await api("POST", `/guilds/${guildId}/channels`, body);
+        if (wantsRequiredTag && ((saved.flags ?? 0) & 16) === 0) {
+          saved.flags = (saved.flags ?? 0) | 16;
+          await api("PATCH", `/channels/${saved.id}`, { flags: saved.flags });
+        }
         // Keep the local list on the new name, or the lookups later in the run miss the channel.
         if (existing) channels[channels.findIndex((entry) => entry.id === saved.id)] = saved;
         else channels.push(saved);
@@ -542,9 +588,62 @@ async function main() {
     await step(`post in #${message.channel}`, async () => {
       const channel = channels.find((entry) => entry.name === message.channel);
       if (!channel) throw new Error("channel not found");
-      const recent = await api("GET", `/channels/${channel.id}/messages?limit=50`);
-      if (recent.some((entry) => entry.author?.id === me.id)) return "already posted, skipped";
+      // A forum has no message feed: the guide is its own post, and a pinned post is a thread flag.
+      if (channel.type === 15) {
+        const name = (message.threadName ?? message.channel).slice(0, 100);
+        if (message.content.length > 2000) {
+          throw new Error(`a forum post is one message of at most 2000 chars, this is ${message.content.length}`);
+        }
+        const active = await api("GET", `/guilds/${guildId}/threads/active`);
+        const posted = (active.threads ?? []).find((thread) => thread.parent_id === channel.id && thread.name === name);
+        // Pinning is a thread flag, and create answers 200 without setting it, so the flag is applied
+        // after the fact — on a re-run it is the only thing that changes about an existing post.
+        if (posted) {
+          if (message.pin && ((posted.flags ?? 0) & 2) === 0) {
+            await api("PATCH", `/channels/${posted.id}`, { flags: (posted.flags ?? 0) | 2 });
+            return "already posted, now pinned";
+          }
+          return "already posted, skipped";
+        }
+        const applied = (message.tags ?? [])
+          .map((tagName) => (channel.available_tags ?? []).find((tag) => tag.name === tagName)?.id)
+          .filter(Boolean);
+        const thread = await api("POST", `/channels/${channel.id}/threads`, {
+          name,
+          auto_archive_duration: 10080,
+          ...(applied.length ? { applied_tags: applied } : {}),
+          message: { content: message.content, allowed_mentions: { parse: [] } },
+          // 1 << 1 is PINNED: a forum's pinned posts are threads, not messages in a feed.
+          flags: message.pin ? 2 : 0,
+        });
+        if (message.pin && ((thread.flags ?? 0) & 2) === 0) {
+          thread.flags = (thread.flags ?? 0) | 2;
+          await api("PATCH", `/channels/${thread.id}`, { flags: thread.flags });
+        }
+        return `post "${thread.name}"${message.pin ? ", pinned" : ""}`;
+      }
       const chunks = splitMessage(message.content);
+      const recent = await api("GET", `/channels/${channel.id}/messages?limit=50`);
+      // Matched on the opening words, not on "a message the bot wrote": pinning leaves a system message
+      // authored by the bot (type 6), and aiming an edit or a pin at that one answers 50021.
+      const opening = chunks[0].slice(0, 60);
+      const own = recent.find(
+        (entry) => entry.author?.id === me.id && entry.type === 0 && entry.content.startsWith(opening),
+      );
+      // A posted message is left alone unless the blueprint asks for an edit: the pinned rules now name
+      // a different channel, and a live copy that still names the retired one sends people to a lock.
+      if (own) {
+        const notes = [];
+        if (message.update && chunks.length === 1 && own.content !== chunks[0]) {
+          await api("PATCH", `/channels/${channel.id}/messages/${own.id}`, { content: chunks[0] });
+          notes.push("edited in place");
+        }
+        if (message.pin && !own.pinned) {
+          await api("PUT", `/channels/${channel.id}/pins/${own.id}`);
+          notes.push("pinned");
+        }
+        return notes.length > 0 ? notes.join(", ") : "already posted, skipped";
+      }
       const created = [];
       for (const chunk of chunks) {
         const posted = await api("POST", `/channels/${channel.id}/messages`, { content: chunk, allowed_mentions: { parse: [] } });
@@ -555,6 +654,63 @@ async function main() {
         for (const id of created) await api("PUT", `/channels/${channel.id}/pins/${id}`);
       }
       return `${chunks.length} message(s)${message.pin ? ", pinned" : ""}`;
+    });
+  }
+
+  for (const entry of BP.retired ?? []) {
+    await step(`retire #${entry.channel}`, async () => {
+      const channel = channels.find(
+        (item) => item.name === entry.channel || (entry.previous ?? []).includes(item.name),
+      );
+      // A fresh server never had the channel the blueprint retires, so this is a no-op there.
+      if (!channel) return "not on this server, nothing to retire";
+      const notes = [];
+      // Locking is an @everyone deny merged into the overwrites already there: PATCH replaces the whole
+      // array, so every other entry has to travel with it.
+      const live = await api("GET", `/channels/${channel.id}`);
+      const overwrites = [...(live.permission_overwrites ?? [])];
+      const bits = bitfield(entry.deny ?? RETIRE_DENY);
+      const everyone = overwrites.find((item) => item.id === everyoneId);
+      if (everyone) everyone.deny = (BigInt(everyone.deny) | BigInt(bits)).toString();
+      else overwrites.push({ id: everyoneId, type: 0, allow: "0", deny: bits });
+      const patch = { permission_overwrites: overwrites };
+      if (entry.topic) patch.topic = entry.topic;
+      await api("PATCH", `/channels/${channel.id}`, patch);
+      notes.push("read-only for @everyone");
+
+      // The legacy webhook is the old issue feed; a closed channel must not keep posting into itself.
+      const hooks = await api("GET", `/channels/${channel.id}/webhooks`);
+      for (const hook of hooks) await api("DELETE", `/webhooks/${hook.id}`);
+      if (hooks.length > 0) notes.push(`${hooks.length} webhook(s) removed`);
+
+      if (entry.redirect) {
+        const recent = await api("GET", `/channels/${channel.id}/messages?limit=50`);
+        const opening = entry.redirect.slice(0, 60);
+        const posted = recent.find(
+          (message) =>
+            message.author?.id === me.id &&
+            message.type === 0 &&
+            message.content.startsWith(opening),
+        );
+        if (posted) {
+          if (posted.content !== entry.redirect) {
+            await api("PATCH", `/channels/${channel.id}/messages/${posted.id}`, { content: entry.redirect });
+            notes.push("redirect updated");
+          }
+          if (entry.pin && !posted.pinned) {
+            await api("PUT", `/channels/${channel.id}/pins/${posted.id}`);
+            notes.push("pinned");
+          }
+        } else {
+          const message = await api("POST", `/channels/${channel.id}/messages`, {
+            content: entry.redirect,
+            allowed_mentions: { parse: [] },
+          });
+          if (entry.pin) await api("PUT", `/channels/${channel.id}/pins/${message.id}`);
+          notes.push(`redirect posted${entry.pin ? " and pinned" : ""}`);
+        }
+      }
+      return notes.join(", ");
     });
   }
 
@@ -660,9 +816,22 @@ async function main() {
       // Each webhook gets its own env key so the repo can hold a separate secret per channel.
       const envKey = def.env ?? "DISCORD_GITHUB_WEBHOOK_URL";
       storeEnvValue(envKey, url);
-      // Prove the URL can post, then remove the probe so the channel stays clean.
-      const probe = await webhookCall("POST", hook.id, hook.token, "?wait=true", { content: "Koppeling getest." });
-      if (probe?.id) await webhookCall("DELETE", hook.id, hook.token, `/messages/${probe.id}`);
+      // Prove the URL can post, then remove the probe so the channel stays clean. A forum webhook
+      // only posts by starting a thread, so the probe is a thread and the cleanup deletes that.
+      const forForum = channel.type === 15;
+      const probe = await webhookCall("POST", hook.id, hook.token, "?wait=true", {
+        content: "Koppeling getest.",
+        ...(forForum
+          ? {
+              thread_name: "connectivity probe",
+              ...(channel.available_tags?.[0] ? { applied_tags: [channel.available_tags[0].id] } : {}),
+            }
+          : {}),
+      });
+      if (probe?.id) {
+        if (forForum && probe.channel_id) await api("DELETE", `/channels/${probe.channel_id}`);
+        else await webhookCall("DELETE", hook.id, hook.token, `/messages/${probe.id}`);
+      }
       return `url in .env.local als ${envKey}, testbericht geplaatst en verwijderd`;
     });
   }

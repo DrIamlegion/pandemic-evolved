@@ -2,9 +2,12 @@ name: Discord issues
 
 # Discord no longer formats GitHub payloads for plain webhooks (a native GitHub webhook on the
 # channel webhook answers 400 "Cannot send an empty message"), so the issue is rendered here and
-# posted to the same webhook. The message carries a plain-text line *and* an embed: if embeds are
-# suppressed (the channel, a client setting, or the message flag), the title, action, labels and
-# link are still readable. The URL lives in the repo secret DISCORD_GITHUB_WEBHOOK_URL, never here.
+# posted through the bug forum's webhook. A forum webhook only posts by starting a thread, so the
+# issue is the thread title and the platform labels on the issue become the applied tags — that is
+# how a report reaches #🐛-bug-reports already filed under Mobile / PWA, Desktop or itch.io Embed.
+# Closing adds ✅ Fixed to that same thread, reopening takes it off again; both need the bot token
+# (threads are not addressable by name over a webhook). The URLs and the tag ids live in the repo
+# secrets and variables, never here.
 
 on:
   issues:
@@ -18,15 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Post the issue to Discord
+        if: github.event.action == 'opened'
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_GITHUB_WEBHOOK_URL }}
-          ACTION: ${{ github.event.action }}
           NUMBER: ${{ github.event.issue.number }}
           TITLE: ${{ github.event.issue.title }}
           AUTHOR: ${{ github.event.issue.user.login }}
           URL: ${{ github.event.issue.html_url }}
           BODY: ${{ github.event.issue.body }}
           LABELS: ${{ join(github.event.issue.labels.*.name, ', ') }}
+          TAG_MOBILE: ${{ vars.DISCORD_TAG_MOBILE }}
+          TAG_DESKTOP: ${{ vars.DISCORD_TAG_DESKTOP }}
+          TAG_ITCH: ${{ vars.DISCORD_TAG_ITCH }}
         run: |
           set -euo pipefail
           if [ -z "${WEBHOOK_URL:-}" ]; then
@@ -34,21 +40,32 @@ jobs:
             exit 1
           fi
           node --input-type=module <<'JS'
-          const color = process.env.ACTION === "closed" ? 3066993 : process.env.ACTION === "reopened" ? 15105570 : 14713412;
           const title = (process.env.TITLE ?? "").slice(0, 180);
           const labels = (process.env.LABELS ?? "").trim().slice(0, 1024);
           const labelLine = labels ? ` · labels: ${labels}` : "";
+          const lowerLabels = labels.toLowerCase();
+          const lowerBody = (process.env.BODY ?? "").toLowerCase();
           const embed = {
             title: `#${process.env.NUMBER} ${title}`,
             url: process.env.URL,
-            color,
+            color: 14713412,
             description: (process.env.BODY ?? "").replace(/\s+/g, " ").slice(0, 300),
-            footer: { text: `issue ${process.env.ACTION} door ${process.env.AUTHOR}` },
+            footer: { text: `issue door ${process.env.AUTHOR}` },
           };
           if (labels) embed.fields = [{ name: "Labels", value: labels, inline: false }];
+          // The two platform forms label the issue; the itch embed only shows up in the body, as the
+          // desktop form's host dropdown or the mobile form's launch mode.
+          const tagIds = [
+            lowerLabels.includes("platform: mobile") && process.env.TAG_MOBILE,
+            lowerLabels.includes("platform: desktop") && process.env.TAG_DESKTOP,
+            lowerBody.includes("itch.io") && process.env.TAG_ITCH,
+          ].filter(Boolean);
           const payload = {
-            content: `**#${process.env.NUMBER} ${title}** · issue ${process.env.ACTION} door ${process.env.AUTHOR}${labelLine}\n${process.env.URL}`,
+            content: `**#${process.env.NUMBER} ${title}** · issue geopend door ${process.env.AUTHOR}${labelLine}\n${process.env.URL}`,
             embeds: [embed],
+            // A forum thread name is capped at 100 characters; the number is the part that stays.
+            thread_name: `#${process.env.NUMBER} ${title}`.slice(0, 100),
+            ...(tagIds.length ? { applied_tags: [...new Set(tagIds)] } : {}),
             allowed_mentions: { parse: [] },
           };
           const response = await fetch(`${process.env.WEBHOOK_URL}?wait=true`, {
@@ -58,5 +75,59 @@ jobs:
           });
           const text = await response.text();
           console.log(`discord ${response.status} ${text.slice(0, 500)}`);
+          if (!response.ok) process.exit(1);
+          JS
+
+      - name: File the thread under ✅ Fixed, or take it off again
+        if: github.event.action == 'closed' || github.event.action == 'reopened'
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_GITHUB_WEBHOOK_URL }}
+          BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          TAG_FIXED: ${{ vars.DISCORD_TAG_FIXED }}
+          ACTION: ${{ github.event.action }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WEBHOOK_URL:-}" ] || [ -z "${BOT_TOKEN:-}" ] || [ -z "${TAG_FIXED:-}" ]; then
+            echo "No bot token or Discord tag id set; leaving the thread's tags alone."
+            exit 0
+          fi
+          node --input-type=module <<'JS'
+          const api = "https://discord.com/api/v10";
+          const headers = {
+            Authorization: `Bot ${process.env.BOT_TOKEN}`,
+            "User-Agent": "pandemic-evolved-issues (1.0)",
+          };
+          const hook = await (await fetch(process.env.WEBHOOK_URL)).json();
+          const forum = hook.channel_id;
+          const prefix = `#${process.env.NUMBER} `;
+          // Active first, then one page of the archive: a thread filed weeks ago is usually dormant,
+          // and one page of each is the whole budget this step needs.
+          const pools = [];
+          for (const path of [
+            `/channels/${forum}/threads/active`,
+            `/channels/${forum}/threads/archived/public?limit=100`,
+          ]) {
+            const response = await fetch(`${api}${path}`, { headers });
+            if (!response.ok) continue;
+            const body = await response.json();
+            pools.push(...(body.threads ?? []));
+          }
+          const thread = pools.find((entry) => (entry.name ?? "").startsWith(prefix));
+          if (!thread) {
+            console.log(`no forum post for #${process.env.NUMBER}; nothing to file`);
+            process.exit(0);
+          }
+          const fixed = thread.applied_tags ?? [];
+          const tags =
+            process.env.ACTION === "closed"
+              ? [...new Set([...fixed, process.env.TAG_FIXED])]
+              : fixed.filter((id) => id !== process.env.TAG_FIXED);
+          const response = await fetch(`${api}/channels/${thread.id}`, {
+            method: "PATCH",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({ applied_tags: tags }),
+          });
+          console.log(`thread ${thread.id} tags → ${tags.join(", ") || "(none)"}: ${response.status}`);
           if (!response.ok) process.exit(1);
           JS

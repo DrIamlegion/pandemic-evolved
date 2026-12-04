@@ -143,11 +143,13 @@
           "topic": "Stuck on the cure clock or the lab? Post seed, day and difficulty."
         },
         {
-          "name": "🐞-bugs-and-balance",
-          "previous": ["bugs-and-balance"],
-          "type": "text",
-          "topic": "Bugs and balance reports. Always include the ?seed=… link.",
-          "slowmode": 30
+          "name": "🐛-bug-reports",
+          "previous": ["bug-reports", "bugs-and-balance"],
+          "type": "forum",
+          "topic": "Bugs and balance reports. One post per report, tagged with the platform it broke on, always with the ?seed=… link.",
+          "slowmode": 30,
+          "tags": ["📱 Mobile / PWA", "🖥️ Desktop", "🌐 itch.io Embed", "✅ Fixed", "📌 Guide"],
+          "requireTag": true
         },
         {
           "name": "💡-feature-ideas",
@@ -205,13 +207,23 @@
     },
     {
       "channel": "📌-start-here",
-      "content": "## Pandemic: Evolved\nTwo chairs, one outbreak. You are the strain, or you are the world response. Both chairs play the same outbreak and the same seed; the other side is simulated, not scripted.\n\n## How to share a run\nEvery run is a seed and a day. Paste the card exactly as the game copies it:\n`Seed #12345 · Virus · Brutal · Day 184`\nand the replay link that rebuilds that state, paused:\n`?seed=12345&day=184&origin=usa&pathogen=virus&difficulty=brutal`\nAdd `play=1` to the link to keep the run going instead of pausing it.\n\n## Reporting a bug\nSeed, day, origin, pathogen, difficulty, chair — what you expected, what happened, and a screenshot. The `?seed=` link is worth more than a paragraph: it puts a moderator in the same run you were in.\n\n## Balance\nThe simulation's constants are frozen behind measured sweeps, so \"make it easier\" is not a fix on its own. Bring a seed and a day count, and the discussion starts there.\n\n## Rules\n1. Be decent. No harassment, slurs, or piling on — in a game about killing a world, the people here are still people.\n2. English in public channels, so everyone can follow the run.\n3. Keep it in the right channel: bugs in #🐞-bugs-and-balance, screenshots in #📸-screenshots, runs in #🧬-seeds-and-runs.\n4. Back a claim with a run. \"The cure clock is unfair\" without a seed, day and difficulty is a mood, not a report.\n5. No piracy, key resale, ads or unsolicited self-promotion. Ask a moderator before posting your own project.\n6. Spoilers for new content go behind a spoiler tag for the first week after a build.\n7. Do not impersonate staff or other players.\n8. A moderator's call is final in the moment; appeal it in a DM, not in the channel."
+      "pin": true,
+      "update": true,
+      "content": "## Pandemic: Evolved\nTwo chairs, one outbreak. You are the strain, or you are the world response. Both chairs play the same outbreak and the same seed; the other side is simulated, not scripted.\n\n## How to share a run\nEvery run is a seed and a day. Paste the card exactly as the game copies it:\n`Seed #12345 · Virus · Brutal · Day 184`\nand the replay link that rebuilds that state, paused:\n`?seed=12345&day=184&origin=usa&pathogen=virus&difficulty=brutal`\nAdd `play=1` to the link to keep the run going instead of pausing it.\n\n## Reporting a bug\nSeed, day, origin, pathogen, difficulty, chair — what you expected, what happened, and a screenshot. The `?seed=` link is worth more than a paragraph: it puts a moderator in the same run you were in.\n\n## Balance\nThe simulation's constants are frozen behind measured sweeps, so \"make it easier\" is not a fix on its own. Bring a seed and a day count, and the discussion starts there.\n\n## Rules\n1. Be decent. No harassment, slurs, or piling on — in a game about killing a world, the people here are still people.\n2. English in public channels, so everyone can follow the run.\n3. Keep it in the right channel: bugs in #🐛-bug-reports, screenshots in #📸-screenshots, runs in #🧬-seeds-and-runs.\n4. Back a claim with a run. \"The cure clock is unfair\" without a seed, day and difficulty is a mood, not a report.\n5. No piracy, key resale, ads or unsolicited self-promotion. Ask a moderator before posting your own project.\n6. Spoilers for new content go behind a spoiler tag for the first week after a build.\n7. Do not impersonate staff or other players.\n8. A moderator's call is final in the moment; appeal it in a DM, not in the channel."
     }
 ,
     {
       "channel": "📺-youtube",
       "pin": true,
       "content": "## 📺 Pandemic: Evolved on YouTube\nThe 25-second trailer, then a short video per milestone.\n\n▶ **Watch the trailer** — https://www.youtube.com/watch?v=uAqX57GC79c\n🔔 **Subscribe** — https://www.youtube.com/@PandemicEvolved\n\nNew videos get posted in this channel. The seed in a video is the same number as that day's post in #📅-daily-seed.\n\nPlay free: https://driamlegion.itch.io/pandemic-evolved\nMirror: https://driamlegion.github.io/pandemic-evolved/"
+    }
+    ,
+    {
+      "channel": "🐛-bug-reports",
+      "threadName": "📌 How to report a bug (v1.3 desktop & mobile beta)",
+      "tags": ["📌 Guide"],
+      "pin": true,
+      "content": "☣️ **HOW TO REPORT A BUG (`v1.3` Desktop & Mobile Beta)** ☣️\n\nUse the in-game **`BUG`** button in the top HUD—it automatically detects whether you are on **📱 Mobile / PWA** or **🖥️ Desktop** and fills in your screen size, mode, and version!\n\n* **Option A — GitHub Issue (Best for tracking fixes):** Click **Open GitHub Issue** inside the in-game `BUG` menu. It automatically opens the **Mobile** or **Desktop** bug form with your device info attached, and posts a live tracker card right here.\n* **Option B — Post Directly Here:** Click **Copy Report** inside the in-game `BUG` menu, create a new post in this channel, select the **`📱 Mobile / PWA`** or **`🖥️ Desktop`** tag, and paste your report + screenshot!"
     }
   ],
   "welcomeScreen": {
@@ -249,7 +261,7 @@
             "title": "Report a bug",
             "description": "Post the seed, day and what broke",
             "roles": ["Player"],
-            "channels": ["🐞-bugs-and-balance"]
+            "channels": ["🐛-bug-reports"]
           },
           {
             "title": "Follow development",
@@ -287,8 +299,18 @@
     "location": "https://driamlegion.github.io/pandemic-evolved/"
   },
   "webhooks": [
-    { "channel": "🐞-bugs-and-balance", "name": "GitHub", "env": "DISCORD_GITHUB_WEBHOOK_URL" },
+    { "channel": "🐛-bug-reports", "name": "GitHub", "env": "DISCORD_GITHUB_WEBHOOK_URL" },
     { "channel": "📣-announcements", "name": "Releases", "env": "DISCORD_RELEASES_WEBHOOK_URL" }
+  ],
+  "retired": [
+    {
+      "channel": "🐞-bugs-and-balance",
+      "previous": ["bugs-and-balance"],
+      "topic": "Closed — bug reports live in #🐛-bug-reports. Read-only, kept for the history.",
+      "deny": ["SEND_MESSAGES", "SEND_MESSAGES_IN_THREADS", "ADD_REACTIONS", "CREATE_PUBLIC_THREADS"],
+      "redirect": "## This channel is closed\nBug reports moved to #🐛-bug-reports, where every post carries a platform tag: 📱 Mobile / PWA, 🖥️ Desktop or 🌐 itch.io Embed.\nThe in-game `BUG` button fills a report with your device, viewport and version, and either opens the GitHub issue or copies the text for a post there.",
+      "pin": true
+    }
   ],
   "invite": { "channel": "💬-general", "max_age": 0, "max_uses": 0 }
 }
