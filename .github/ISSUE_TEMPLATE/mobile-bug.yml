@@ -1,0 +1,74 @@
+name: Mobile / PWA bug
+description: Something broken on a phone or tablet, or in the installed app.
+title: "[Mobile]: "
+labels: ["bug", "platform: mobile", "beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Phone and PWA reports are triaged separately from desktop ones, so this form asks for the
+        device and the way the game was opened. The in-game **BUG** card detects both and prints a
+        one-line stamp — copy it into the diagnostics box at the bottom.
+
+        The live build is https://driamlegion.github.io/pandemic-evolved/
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Two or three sentences are enough. Name the screen and the control you tapped.
+      placeholder: "The bottom drawer would not fold on the Region tab after I rotated the phone. I expected the grip to collapse it."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The taps that lead to it, in order. Say if it only happens after a rotation or a reload.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & OS
+      description: Model, operating system version, and the browser if it is not the default.
+      placeholder: "iPhone Air · iOS 18 · Safari, or Pixel 7 · Android 15 · Chrome"
+    validations:
+      required: true
+  - type: dropdown
+    id: launch-mode
+    attributes:
+      label: Launch mode
+      description: How the game was opened when it broke. The installed app and the in-app browser behave differently.
+      options:
+        - Safari / Mobile Browser
+        - Installed Home Screen PWA
+        - itch.io Mobile Embed
+        - In-App Browser
+    validations:
+      required: true
+  - type: dropdown
+    id: orientation
+    attributes:
+      label: Screen orientation
+      options:
+        - Portrait
+        - Landscape
+        - Happens on Rotation
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Auto-detected diagnostics
+      description: Copy the stamp and the diagnostics list from the in-game BUG card (it starts with the version).
+      placeholder: |
+        v1.3 | Mobile / Touch | Standalone PWA | 420×912 Portrait
+        App: Pandemic: Evolved v1.3
+        Environment: Mobile / Touch · Standalone PWA · 420×912 Portrait
+        Viewport: 420×912
+    validations:
+      required: false

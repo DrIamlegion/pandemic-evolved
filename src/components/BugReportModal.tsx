@@ -5,8 +5,10 @@ import {
   BUG_CATEGORIES,
   bugReportMarkdown,
   bugReportUrl,
+  detectEnvironment,
   diagnosticsLines,
   type BugCategory,
+  type Environment,
 } from "../bugReport";
 import type { GameState } from "../game/types";
 
@@ -22,6 +24,29 @@ import type { GameState } from "../game/types";
  * with the title and body already filled in, and the Discord path is the clipboard: a static build has
  * no endpoint to post to, and a webhook in the bundle would be a secret every player could read.
  */
+
+/**
+ * What the browser knows about this tab, read once when the card opens. Kept out of `bugReport.ts`
+ * so that module stays free of the DOM and the suite can call the rule with plain flags.
+ */
+function readEnvironment(): Environment {
+  const media = (query: string) =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(query).matches
+      : false;
+  return detectEnvironment({
+    hoverNone: media("(hover: none)"),
+    coarsePointer: media("(pointer: coarse)"),
+    touchPoints: typeof navigator === "undefined" ? 0 : (navigator.maxTouchPoints ?? 0),
+    standaloneMedia: media("(display-mode: standalone)"),
+    navigatorStandalone:
+      typeof navigator !== "undefined" &&
+      (navigator as Navigator & { standalone?: boolean }).standalone === true,
+    embedded: typeof window !== "undefined" && window.self !== window.top,
+    width: typeof window === "undefined" ? 0 : window.innerWidth,
+    height: typeof window === "undefined" ? 0 : window.innerHeight,
+  });
+}
 
 /** The card's Esc, exported so the suite can hold the close key without a DOM. */
 export function handleDialogKey(
@@ -44,7 +69,9 @@ export function BugReportModal({ st, onClose }: { st: GameState | null; onClose:
   const copiedTimer = useRef<number | null>(null);
 
   // Read once, on open: a viewport or a tab state that changes while the player types is not what
-  // they are reporting, and a report that keeps moving is one the reader cannot trust.
+  // they are reporting, and a report that keeps moving is one the reader cannot trust. The platform
+  // is read here too, so the badge, the stamp and the issue form all describe the same tab.
+  const [environment] = useState(readEnvironment);
   const [diagnostics] = useState(() =>
     diagnosticsLines({
       st,
@@ -54,6 +81,7 @@ export function BugReportModal({ st, onClose }: { st: GameState | null; onClose:
           ? { width: 0, height: 0 }
           : { width: window.innerWidth, height: window.innerHeight },
       userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
+      environment,
     }),
   );
 
@@ -67,7 +95,7 @@ export function BugReportModal({ st, onClose }: { st: GameState | null; onClose:
     };
   }, []);
 
-  const report = { category, description, diagnostics };
+  const report = { category, description, diagnostics, environment };
 
   const copyReport = async () => {
     const text = bugReportMarkdown(report);
@@ -122,6 +150,13 @@ export function BugReportModal({ st, onClose }: { st: GameState | null; onClose:
         </header>
 
         <div className="br-body">
+          {/* What the card detected, and the line it will paste. A player can see which queue the
+              report will land in before either button leaves the tab. */}
+          <div className="br-env">
+            <span className={`br-detect is-${environment.platform}`}>{environment.badge}</span>
+            <span className="br-stamp">{environment.stamp}</span>
+          </div>
+
           <fieldset className="br-cats">
             <legend>What went wrong</legend>
             {BUG_CATEGORIES.map((entry) => (

@@ -12670,6 +12670,41 @@ specimen bay keeps its three blocks and never grows a scrollbar at 640. */
   outline: none;
 }
 
+/* What the card detected: the queue the report will land in, and the one line it will paste. */
+.br-env {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.br-detect {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid rgba(224, 162, 68, 0.45);
+  border-radius: 999px;
+  background: rgba(224, 162, 68, 0.08);
+  color: #e08244;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.br-detect.is-desktop {
+  border-color: #36434f;
+  background: none;
+  color: #9fb2c3;
+}
+
+.br-stamp {
+  min-width: 0;
+  color: #a9bac8;
+  font: 11px var(--mono);
+  overflow-wrap: anywhere;
+}
+
 .br-body {
   display: grid;
   gap: 12px;
@@ -13926,6 +13961,12 @@ a.start-manual {
   .br-btn {
     min-width: 44px;
     min-height: 44px;
+  }
+
+  /* The category chips are radios with a hidden input: the label is the tap target. */
+  .br-cat {
+    min-height: 44px;
+    padding: 8px 12px;
   }
 
   .end-btn,

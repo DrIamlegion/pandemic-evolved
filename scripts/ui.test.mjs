@@ -418,14 +418,64 @@ test("the browser summary names the browser and the OS, never the raw agent", ()
   assert.equal(browserSummary(""), "an unknown browser on an unknown OS");
 });
 
+const ENV_DESKTOP = {
+  hoverNone: false,
+  coarsePointer: false,
+  touchPoints: 0,
+  standaloneMedia: false,
+  navigatorStandalone: false,
+  embedded: false,
+  width: 1440,
+  height: 900,
+};
+const ENV_MOBILE_PWA = {
+  hoverNone: true,
+  coarsePointer: true,
+  touchPoints: 5,
+  standaloneMedia: true,
+  navigatorStandalone: false,
+  embedded: false,
+  width: 420,
+  height: 912,
+};
+
+test("the environment rule names the platform, the launch mode and the orientation", () => {
+  const { detectEnvironment } = ui.bugReport;
+  const phone = detectEnvironment(ENV_MOBILE_PWA);
+  assert.equal(phone.platform, "mobile");
+  assert.equal(phone.label, "Mobile / Touch");
+  assert.equal(phone.display, "standalone");
+  assert.equal(phone.displayLabel, "Standalone PWA");
+  assert.equal(phone.orientation, "Portrait");
+  assert.equal(phone.badge, "DETECTED: MOBILE / PWA");
+  assert.equal(phone.stamp, "v1.3 | Mobile / Touch | Standalone PWA | 420×912 Portrait");
+
+  const desktop = detectEnvironment(ENV_DESKTOP);
+  assert.equal(desktop.platform, "desktop");
+  assert.equal(desktop.displayLabel, "Direct Browser");
+  assert.equal(desktop.orientation, "Landscape");
+  assert.equal(desktop.badge, "DETECTED: DESKTOP");
+
+  // iOS Safari's older standalone flag, and the itch iframe, are separate signals from the media query.
+  const ios = detectEnvironment({ ...ENV_MOBILE_PWA, standaloneMedia: false, navigatorStandalone: true });
+  assert.equal(ios.displayLabel, "Standalone PWA");
+  const embed = detectEnvironment({ ...ENV_MOBILE_PWA, standaloneMedia: false, embedded: true });
+  assert.equal(embed.displayLabel, "itch.io Embed");
+  assert.equal(embed.badge, "DETECTED: MOBILE / EMBED");
+
+  // A touch-screen laptop keeps a fine primary pointer, so it is still a desktop report.
+  assert.equal(detectEnvironment({ ...ENV_DESKTOP, touchPoints: 10 }).platform, "desktop");
+});
+
 test("the diagnostics describe the run and the tab, and nothing personal", () => {
-  const { diagnosticsLines } = ui.bugReport;
+  const { diagnosticsLines, detectEnvironment } = ui.bugReport;
   const st = ui.startFromOrigin("usa", 7);
   const lines = diagnosticsLines({
     st,
     visibility: "hidden",
     viewport: { width: 1440, height: 900 },
     userAgent: UA_CHROME,
+    environment: detectEnvironment(ENV_DESKTOP),
   });
   assert.ok(lines[0].startsWith("App: Pandemic: Evolved v1."), "the version leads");
   assert.ok(lines.includes("Mode: Pathogen"), "the chair is named");
@@ -440,6 +490,10 @@ test("the diagnostics describe the run and the tab, and nothing personal", () =>
   assert.ok(lines.includes("Tab: hidden"), "the tab state travels");
   assert.ok(lines.includes("Viewport: 1440×900"), "the viewport is exact");
   assert.ok(lines.includes("Browser: Chrome 141 on Windows"), "the agent is summarised");
+  assert.ok(
+    lines.includes("Environment: Desktop · Direct Browser · 1440×900 Landscape"),
+    "the detected platform travels with the rest",
+  );
   // The privacy rule: the strain name and the raw agent never appear in a report.
   assert.ok(!lines.join("\n").includes("HARNESS"), "the player's strain name stays home");
   assert.ok(!lines.join("\n").includes("Mozilla"), "the raw user agent stays home");
@@ -462,7 +516,7 @@ test("the clipboard block is the category, the words and the diagnostics", () =>
     description: "  Muting twice kills the music  ",
     diagnostics: ["App: Pandemic: Evolved v1.3", "Viewport: 1440×900"],
   });
-  assert.ok(text.startsWith("**BUG LOG // AUDIO / CONTROLS**"));
+  assert.ok(text.startsWith("**[DESKTOP] BUG LOG // AUDIO / CONTROLS**"));
   assert.ok(text.includes("Muting twice kills the music"), "the description is trimmed, not rewritten");
   assert.ok(text.includes("- App: Pandemic: Evolved v1.3"));
   assert.ok(text.includes("#bug-reports"), "the block says where it belongs");
@@ -472,37 +526,53 @@ test("the clipboard block is the category, the words and the diagnostics", () =>
   assert.ok(empty.includes("(no description)"), "an empty report is still usable");
 });
 
-test("the issue title leads with the category and keeps the sentence short", () => {
+test("the issue title leads with the platform prefix and keeps the sentence short", () => {
   const { bugReportTitle } = ui.bugReport;
   assert.equal(
-    bugReportTitle({ category: "visual", description: "Map flickers" }),
-    "[Bug] Visual / Map: Map flickers",
+    bugReportTitle({ category: "visual", description: "Map flickers", platform: "mobile" }),
+    "[Mobile]: Visual / Map: Map flickers",
   );
-  const long = bugReportTitle({ category: "gameplay", description: "x".repeat(200) });
+  assert.equal(
+    bugReportTitle({ category: "visual", description: "Map flickers" }),
+    "[Desktop]: Visual / Map: Map flickers",
+  );
+  const long = bugReportTitle({ category: "gameplay", description: "x".repeat(200), platform: "mobile" });
   assert.ok(long.length < 90, "the title stays inside GitHub's comfort zone");
   assert.ok(long.endsWith("…"));
-  assert.equal(bugReportTitle({ category: "other", description: "" }), "[Bug] Other");
+  assert.equal(bugReportTitle({ category: "other", description: "", platform: "mobile" }), "[Mobile]: Other");
 });
 
-test("the GitHub link carries the template, the title and the diagnostics", () => {
-  const { bugReportUrl, diagnosticsLines } = ui.bugReport;
-  const diagnostics = diagnosticsLines({
-    st: ui.startFromOrigin("usa", 7),
-    visibility: "visible",
-    viewport: { width: 1440, height: 900 },
-    userAgent: UA_CHROME,
-  });
-  const url = bugReportUrl({ category: "visual", description: "Rail jumps", diagnostics });
-  const parsed = new URL(url);
+test("the GitHub link picks the template for the detected platform", () => {
+  const { bugReportUrl, diagnosticsLines, detectEnvironment } = ui.bugReport;
+  const make = (environment) => {
+    const diagnostics = diagnosticsLines({
+      st: ui.startFromOrigin("usa", 7),
+      visibility: "visible",
+      viewport: { width: 1440, height: 900 },
+      userAgent: UA_CHROME,
+      environment,
+    });
+    return new URL(bugReportUrl({ category: "visual", description: "Rail jumps", diagnostics, environment }));
+  };
+
+  const desktop = make(detectEnvironment(ENV_DESKTOP));
   assert.equal(
-    parsed.origin + parsed.pathname,
+    desktop.origin + desktop.pathname,
     "https://github.com/DrIamlegion/pandemic-evolved/issues/new",
   );
-  assert.equal(parsed.searchParams.get("template"), "bug_report.yml");
-  assert.equal(parsed.searchParams.get("title"), "[Bug] Visual / Map: Rail jumps");
-  const body = parsed.searchParams.get("body");
-  assert.ok(body.includes("Rail jumps"));
-  assert.ok(body.includes("- App: Pandemic: Evolved v1.3"), "the body is the markdown block");
+  assert.equal(desktop.searchParams.get("template"), "desktop-bug.yml");
+  assert.equal(desktop.searchParams.get("title"), "[Desktop]: Visual / Map: Rail jumps");
+  assert.ok(desktop.searchParams.get("body").includes("- App: Pandemic: Evolved v1.3"));
+
+  const mobile = make(detectEnvironment(ENV_MOBILE_PWA));
+  assert.equal(mobile.searchParams.get("template"), "mobile-bug.yml");
+  assert.equal(mobile.searchParams.get("title"), "[Mobile]: Visual / Map: Rail jumps");
+  const body = mobile.searchParams.get("body");
+  assert.ok(body.includes("**[MOBILE] BUG LOG"), "the copied block is tagged before it is pasted");
+  assert.ok(
+    body.includes("Environment: Mobile / Touch · Standalone PWA · 420×912 Portrait"),
+    "the detected environment is pre-filled",
+  );
 });
 
 test("the outcome reads from the chair that was played", () => {
@@ -568,9 +638,10 @@ test("the report card offers four categories, the diagnostics and both exits", (
   // The issue form: the repo's own template, with the title and body already filled in.
   assert.match(
     html,
-    /href="https:\/\/github\.com\/DrIamlegion\/pandemic-evolved\/issues\/new\?template=bug_report\.yml&amp;title=/,
-    "GitHub opens the bug form",
+    /href="https:\/\/github\.com\/DrIamlegion\/pandemic-evolved\/issues\/new\?template=desktop-bug\.yml&amp;title=/,
+    "GitHub opens the desktop form when no browser is there to detect",
   );
+  assert.ok(html.includes("DETECTED: DESKTOP"), "the card names the queue it will file into");
   assert.ok(html.includes("https://discord.gg/u98XR5qXaf"), "and the community link is the invite");
   assert.ok(html.includes("COPY REPORT FOR DISCORD"), "the clipboard path is on the card");
 });

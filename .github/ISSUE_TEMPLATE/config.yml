@@ -1,0 +1,7 @@
+# Bug reports go through the two platform forms, so an issue always carries the environment it
+# broke in. Everything that is not a defect belongs in the community server.
+blank_issues_enabled: false
+contact_links:
+  - name: Discord — general feedback, seeds and balance talk
+    url: https://discord.gg/u98XR5qXaf
+    about: Chat about runs, share challenge seeds and argue about balance. Defects belong in the Mobile or Desktop bug form.

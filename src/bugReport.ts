@@ -1,4 +1,10 @@
-import { APP_VERSION, DISCORD_BUG_CHANNEL, GITHUB_ISSUES_URL, ISSUE_TEMPLATE } from "./config";
+import {
+  APP_VERSION,
+  DESKTOP_ISSUE_TEMPLATE,
+  DISCORD_BUG_CHANNEL,
+  GITHUB_ISSUES_URL,
+  MOBILE_ISSUE_TEMPLATE,
+} from "./config";
 import { DIFFICULTIES, PATHOGENS } from "./game/evolution";
 import { REGION_BY_ID } from "./game/regions";
 import type { GameState } from "./game/types";
@@ -62,12 +68,97 @@ export function browserSummary(ua: string): string {
   return `an unknown browser on ${os}`;
 }
 
+/**
+ * The runtime a report came from. Detected once, when the card opens, so the badge, the stamp and
+ * the issue form cannot disagree with the diagnostics underneath them.
+ */
+export type Platform = "mobile" | "desktop";
+export type DisplayMode = "standalone" | "embed" | "browser";
+
+export interface EnvironmentInput {
+  /** `matchMedia('(hover: none)')` — a device with no pointer that can hover. */
+  hoverNone: boolean;
+  /** `matchMedia('(pointer: coarse)')` — the primary pointer is a finger. */
+  coarsePointer: boolean;
+  /** `navigator.maxTouchPoints`; a touch laptop keeps a fine pointer and stays desktop. */
+  touchPoints: number;
+  /** `matchMedia('(display-mode: standalone)')` — installed to the home screen. */
+  standaloneMedia: boolean;
+  /** iOS Safari's own flag for a home-screen launch, which predates the media query. */
+  navigatorStandalone: boolean;
+  /** The tab is inside another document: itch.io serves the game in an iframe. */
+  embedded: boolean;
+  width: number;
+  height: number;
+}
+
+export interface Environment {
+  platform: Platform;
+  display: DisplayMode;
+  orientation: "Portrait" | "Landscape";
+  /** "Mobile / Touch" or "Desktop". */
+  label: string;
+  /** "Standalone PWA", "itch.io Embed" or "Direct Browser". */
+  displayLabel: string;
+  /** `420×912`; kept apart from the orientation so the stamp and the form can share it. */
+  viewport: string;
+  /** The chip in the card: `DETECTED: MOBILE / PWA`. */
+  badge: string;
+  /** The one line a Discord post or an issue body leads with. */
+  stamp: string;
+}
+
+const DISPLAY_LABEL: Record<DisplayMode, string> = {
+  standalone: "Standalone PWA",
+  embed: "itch.io Embed",
+  browser: "Direct Browser",
+};
+
+/**
+ * The environment rule, kept pure: the modal reads the browser's flags and this turns them into the
+ * one vocabulary the badge, the stamp, the clipboard block and the issue form all use.
+ */
+export function detectEnvironment(input: EnvironmentInput): Environment {
+  const platform: Platform =
+    input.hoverNone || (input.touchPoints > 0 && input.coarsePointer) ? "mobile" : "desktop";
+  const display: DisplayMode =
+    input.standaloneMedia || input.navigatorStandalone
+      ? "standalone"
+      : input.embedded
+        ? "embed"
+        : "browser";
+  const orientation = input.width >= input.height ? "Landscape" : "Portrait";
+  const viewport = `${input.width}×${input.height}`;
+  const label = platform === "mobile" ? "Mobile / Touch" : "Desktop";
+  const displayLabel = DISPLAY_LABEL[display];
+  const badge =
+    platform === "desktop"
+      ? "DETECTED: DESKTOP"
+      : display === "standalone"
+        ? "DETECTED: MOBILE / PWA"
+        : display === "embed"
+          ? "DETECTED: MOBILE / EMBED"
+          : "DETECTED: MOBILE / TOUCH";
+  return {
+    platform,
+    display,
+    orientation,
+    label,
+    displayLabel,
+    viewport,
+    badge,
+    stamp: `${APP_VERSION} | ${label} | ${displayLabel} | ${viewport} ${orientation}`,
+  };
+}
+
 export interface DiagnosticsInput {
   /** Null on the setup screen: a bug there has no run to describe. */
   st: GameState | null;
   visibility: string;
   viewport: { width: number; height: number };
   userAgent: string;
+  /** Omitted only where there is no browser to read (the node render harness). */
+  environment?: Environment;
 }
 
 /** The report's diagnostic block, one line per fact, already ordered for reading. */
@@ -91,6 +182,12 @@ export function diagnosticsLines(input: DiagnosticsInput): string[] {
     `Viewport: ${input.viewport.width}×${input.viewport.height}`,
     `Browser: ${browserSummary(input.userAgent)}`,
   );
+  if (input.environment) {
+    const env = input.environment;
+    lines.push(
+      `Environment: ${env.label} · ${env.displayLabel} · ${env.viewport} ${env.orientation}`,
+    );
+  }
   return lines;
 }
 
@@ -98,13 +195,16 @@ export interface BugReportInput {
   category: BugCategory;
   description: string;
   diagnostics: string[];
+  /** The platform decides the issue form and the `[MOBILE]` / `[DESKTOP]` tag. */
+  environment?: Environment;
 }
 
 /** The clipboard block: short enough for one Discord message, structured enough to triage. */
-export function bugReportMarkdown({ category, description, diagnostics }: BugReportInput): string {
+export function bugReportMarkdown({ category, description, diagnostics, environment }: BugReportInput): string {
   const text = description.trim() || "(no description)";
+  const tag = (environment?.platform ?? "desktop") === "mobile" ? "[MOBILE]" : "[DESKTOP]";
   return [
-    `**BUG LOG // ${categoryLabel(category).toUpperCase()}**`,
+    `**${tag} BUG LOG // ${categoryLabel(category).toUpperCase()}**`,
     "",
     text,
     "",
@@ -115,21 +215,38 @@ export function bugReportMarkdown({ category, description, diagnostics }: BugRep
   ].join("\n");
 }
 
-/** The issue title: the category first, then as much of the player's own sentence as fits. */
-export function bugReportTitle({ category, description }: { category: BugCategory; description: string }): string {
+/**
+ * The issue title: the platform prefix the form's own `title:` carries (`[Mobile]: `), the category,
+ * then as much of the player's sentence as fits.
+ */
+export function bugReportTitle({
+  category,
+  description,
+  platform = "desktop",
+}: {
+  category: BugCategory;
+  description: string;
+  platform?: Platform;
+}): string {
   const flat = description.replace(/\s+/g, " ").trim();
-  const short = flat.length > 64 ? `${flat.slice(0, 61).trimEnd()}…` : flat;
-  return short ? `[Bug] ${categoryLabel(category)}: ${short}` : `[Bug] ${categoryLabel(category)}`;
+  // The platform prefix costs up to 10 characters, so the sentence is cut shorter than it was
+  // before the prefix existed: the whole title stays under 90 characters.
+  const short = flat.length > 56 ? `${flat.slice(0, 53).trimEnd()}…` : flat;
+  const head = `${platform === "mobile" ? "[Mobile]:" : "[Desktop]:"} ${categoryLabel(category)}`;
+  return short ? `${head}: ${short}` : head;
 }
 
 /**
- * The GitHub issue form, pre-filled through its own template so the repo's checkboxes still apply.
- * `bug_report.yml` is a form, and GitHub accepts `template=` plus `title=` and `body=` for it.
+ * The GitHub issue form, pre-filled through the template that matches the detected platform, so the
+ * mobile and desktop queues are separated at the source and the form's labels still apply.
  */
 export function bugReportUrl(input: BugReportInput): string {
+  const platform = input.environment?.platform ?? "desktop";
   const params = [
-    `template=${encodeURIComponent(ISSUE_TEMPLATE)}`,
-    `title=${encodeURIComponent(bugReportTitle(input))}`,
+    `template=${encodeURIComponent(platform === "mobile" ? MOBILE_ISSUE_TEMPLATE : DESKTOP_ISSUE_TEMPLATE)}`,
+    `title=${encodeURIComponent(
+      bugReportTitle({ category: input.category, description: input.description, platform }),
+    )}`,
     `body=${encodeURIComponent(bugReportMarkdown(input))}`,
   ];
   return `${GITHUB_ISSUES_URL}?${params.join("&")}`;

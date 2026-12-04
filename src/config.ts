@@ -9,7 +9,9 @@
 export const APP_VERSION = "v1.3";
 export const GITHUB_REPO_URL = "https://github.com/DrIamlegion/pandemic-evolved";
 export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues/new`;
-export const ISSUE_TEMPLATE = "bug_report.yml";
+/** The two platform forms; `.github/ISSUE_TEMPLATE/config.yml` disables blank issues. */
+export const MOBILE_ISSUE_TEMPLATE = "mobile-bug.yml";
+export const DESKTOP_ISSUE_TEMPLATE = "desktop-bug.yml";
 export const DISCORD_INVITE_URL = "https://discord.gg/u98XR5qXaf";
 /** The channel a copied report is meant for; the label only, there is no bot in this app. */
 export const DISCORD_BUG_CHANNEL = "#bug-reports";

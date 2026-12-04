@@ -1,0 +1,62 @@
+name: Desktop bug
+description: Something broken in a desktop browser on the pages build or the itch embed.
+title: "[Desktop]: "
+labels: ["bug", "platform: desktop"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Desktop reports are triaged separately from phone and PWA ones, so this form asks for the
+        OS, the browser and the host. The in-game **BUG** card detects all three and prints a
+        one-line stamp — copy it into the diagnostics box at the bottom.
+
+        The live build is https://driamlegion.github.io/pandemic-evolved/
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Two or three sentences are enough. Name the screen and the control you used.
+      placeholder: "Sealing a border in Europe dropped the rail's alert figure to zero. I expected the alert to fall, not disappear."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The clicks that lead to it, in order. Include the seed and day if the run was already going.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: os-browser
+    attributes:
+      label: OS & Browser
+      description: Operating system, browser and version, and the window size if it matters.
+      placeholder: "Windows 11 · Chrome 141, macOS 15 · Safari 18, or Linux · Firefox 132"
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host
+      description: Where the page was served from when it broke.
+      options:
+        - GitHub Pages
+        - itch.io Browser Embed
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Auto-detected diagnostics
+      description: Copy the stamp and the diagnostics list from the in-game BUG card (it starts with the version).
+      placeholder: |
+        v1.3 | Desktop | Direct Browser | 1440×900 Landscape
+        App: Pandemic: Evolved v1.3
+        Environment: Desktop · Direct Browser · 1440×900 Landscape
+        Viewport: 1440×900
+    validations:
+      required: false
