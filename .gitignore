@@ -44,3 +44,6 @@ npm-debug.log*
 # The trailer master lives on this machine for the YouTube upload; the repo ships the game, not
 # the video that advertises it.
 docs/trailer.mp4
+
+# Playwright evidence from .tmp/visual-audit.mjs (screenshots + report, never committed)
+.audit-evidence/

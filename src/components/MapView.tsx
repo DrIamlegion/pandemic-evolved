@@ -21,6 +21,28 @@ const WORLD_BOUNDS: [[number, number], [number, number]] = [
 ];
 const WORLD_CENTER: [number, number] = [0.25, 13.75];
 const WORLD_ZOOM = 0.7;
+
+/** The zoom at which the 512px world exactly fills `width`, less a hair.
+ *
+ *  A portrait phone is 360-430px wide and needs about -0.38 to show the whole world; the desk's
+ *  0.65 floor clamped `fitBounds` there and cropped the Americas off the plate, leaving the
+ *  origin label at x=-154px on a 393px screen. A desk still gets 0.65, so its framing is
+ *  unchanged. */
+const minZoomForWidth = (width: number) =>
+  Math.min(0.65, Math.max(-1, Math.log2(Math.max(1, width) / 512) - 0.02));
+
+/** The vertical letterbox that turns any plate into the 16:9 world chart it draws.
+ *
+ *  The padding is not decoration: MapLibre clamps the camera so the viewport never leaves the
+ *  world box, which on a tall plate floors the zoom at the height where the world fills the plate
+ *  and crops the longitude. Padding the viewport to a 16:9 band lifts that floor, so the whole
+ *  world fits the width of a 393px phone (zoom -0.38) instead of being cropped at 0.96. */
+const worldPlatePadding = (width: number, height: number) => {
+  if (width <= 0 || height <= 0) return { top: 0, bottom: 0, left: 0, right: 0 };
+  const plateH = Math.min(height, width / (16 / 9));
+  const padY = Math.max(0, Math.round((height - plateH) / 2));
+  return { top: padY, bottom: padY, left: 0, right: 0 };
+};
 /** How long the plate waits for a frame before it says the render is paused rather than loading. */
 const MAP_STALL_MS = 2000;
 
@@ -968,7 +990,7 @@ export function MapView({
           style: PLANET_STYLE,
           center: WORLD_CENTER,
           zoom: WORLD_ZOOM,
-          minZoom: 0.65,
+          minZoom: minZoomForWidth(host.clientWidth),
           maxZoom: 8,
           maxBounds: WORLD_BOUNDS,
           pitch: 0,
@@ -995,16 +1017,10 @@ export function MapView({
           // pushes Greenland into the ceiling.
           const width = map.getContainer().clientWidth;
           const height = map.getContainer().clientHeight;
-          let plateH = width / (16 / 9);
-          if (plateH > height) plateH = height;
-          const plateW = plateH * (16 / 9);
+          // The padding is what makes the letterbox real: without it MapLibre floors the camera at
+          // the zoom where the world fills the plate's height, which crops the longitude.
+          map.setPadding(worldPlatePadding(width, height));
           map.fitBounds(WORLD_BOUNDS, {
-            padding: {
-              top: Math.max(0, (height - plateH) / 2),
-              bottom: Math.max(0, (height - plateH) / 2),
-              left: Math.max(0, (width - plateW) / 2),
-              right: Math.max(0, (width - plateW) / 2),
-            },
             maxZoom: 1.8,
             duration: 0,
           });
@@ -1030,7 +1046,14 @@ export function MapView({
     const observer = new ResizeObserver(() => {
       const rect = host.getBoundingClientRect();
       setContainerSize({ width: rect.width, height: rect.height });
-      mapRef.current?.resize();
+      const live = mapRef.current;
+      if (live) {
+        // A rotation or a window resize changes both the letterbox and the zoom floor the fit was
+        // allowed: the plate has to keep them, or the world jumps out of frame.
+        live.setPadding(worldPlatePadding(rect.width, rect.height));
+        live.setMinZoom(minZoomForWidth(rect.width));
+        live.resize();
+      }
     });
     observer.observe(host);
 

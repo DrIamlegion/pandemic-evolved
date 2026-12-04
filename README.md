@@ -14,6 +14,8 @@
 
 <p align="center"><sub>A brutal virus run, live: day 161 to 175, 2.8 → 4.6 billion infected, and the cure program climbing from 75% to 88% underneath it.</sub></p>
 
+> **Mobile Touch HUD & Full-Screen PWA are in Public Beta.** As of v1.3 the phone shell — bottom sheet, thumb-sized controls, installable full-screen app — is playable but still moving. Touch viewports show a `MOBILE BETA` badge next to the version on the start screen; anything that misfits is worth a [bug report](https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml).
+
 ## Why play
 
 - **Two chairs, one outbreak** — play the strain (evolve, spread across 34 regions, outrun the cure) or play the world (fund labs, roll out doses, close borders). The other side is simulated, not scripted, and a strain win and a cure win are two different games on the same seed.

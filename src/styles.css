@@ -12998,6 +12998,21 @@ a.start-manual {
   color: var(--t3);
 }
 
+/* v1.3 ships the touch HUD and the installable full-screen app as a beta: the badge only exists on
+   the shell it describes, so the desk never advertises something it does not render. */
+.mobile-beta {
+  display: none;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid rgba(224, 162, 68, 0.5);
+  border-radius: 3px;
+  font: 700 9px var(--mono);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  color: #e0a244;
+}
+
 /* The selection's radar: one slow ring per choice, restarted by the marker's key. */
 .map-origin .map-origin-radar {
   position: absolute;
@@ -13883,5 +13898,45 @@ a.start-manual {
 
   .help-tip {
     max-width: calc(100vw - 24px);
+  }
+}
+
+/* The shell a thumb drives keeps five controls that only a pointer could hit: a 24px close button,
+   24px manual tabs, 28px field-report actions, 36px bio chips and the anatomical zones on the
+   Status tab. On the phone shell and short landscapes, every one of them takes the 44px floor; the
+   1440x900 desk keeps its compact chrome untouched. */
+@media (max-width: 900px), (max-height: 500px) and (orientation: landscape) {
+  .mobile-beta {
+    display: inline-flex;
+  }
+
+  .fm-close {
+    /* The head is a flex row: without a fixed basis the 44px button is squeezed to 34px. */
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .fm-tab {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  .br-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .end-btn,
+  .end-btn-seed {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .bio-zone,
+  .bio-pill {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

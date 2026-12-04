@@ -619,6 +619,9 @@ export function StartScreen({
               <span className="start-version" title="Build">
                 {APP_VERSION}
               </span>
+              <span className="mobile-beta" title="The touch HUD and full-screen PWA are in public beta">
+                MOBILE BETA
+              </span>
             </div>
           </div>
         </div>
