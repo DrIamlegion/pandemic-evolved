@@ -225,6 +225,11 @@
       "pin": true,
       "content": "☣️ **HOW TO REPORT A BUG (`v1.3` Desktop & Mobile Beta)** ☣️\n\nUse the in-game **`BUG`** button in the top HUD—it automatically detects whether you are on **📱 Mobile / PWA** or **🖥️ Desktop** and fills in your screen size, mode, and version!\n\n* **Option A — GitHub Issue (Best for tracking fixes):** Click **Open GitHub Issue** inside the in-game `BUG` menu. It automatically opens the **Mobile** or **Desktop** bug form with your device info attached, and posts a live tracker card right here.\n* **Option B — Post Directly Here:** Click **Copy Report** inside the in-game `BUG` menu, create a new post in this channel, select the **`📱 Mobile / PWA`** or **`🖥️ Desktop`** tag, and paste your report + screenshot!"
     }
+,
+    {
+      "channel": "📣-announcements",
+      "content": "## 🧬 Open-Source Base & Modding Guide Live (`v1.3`)\n\n**Pandemic: Evolved** is officially open for forks, mods, and community builds!\n\nIf you want to tweak pathogen balance, add new traits/operations, reskin the BSL-4 map, or build your own strategy sim on top of this engine, **take it and make it your own**—no permission needed under the **MIT License**.\n\n### What's New in the Repo\n- **Quick Modding Map (`README.md`):** File-by-file guide pointing straight to pathogen definitions, evolution trees, covert ops, cure pacing, map styling, and the mobile shell.\n- **Clean Architecture:** The core simulation (`src/game/`) has zero UI dependencies, making it easy to hack on or extend.\n- **Updated Bug Reporting:** All bug reports and platform feedback now route directly into `#🐛-bug-reports` via the in-game **BUG** button or GitHub Issues.\n\n🔗 **Fork & Source Code:** https://github.com/driamlegion/pandemic-evolved\n▶ **Play on itch.io:** https://driamlegion.itch.io/pandemic-evolved\n📲 **Play Full-Screen / Mobile PWA:** https://driamlegion.github.io/pandemic-evolved/"
+    }
   ],
   "welcomeScreen": {
     "description": "Pick a chair, share a seed, argue about the cure clock.",
