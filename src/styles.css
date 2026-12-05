@@ -14289,7 +14289,11 @@ a.start-manual {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    /* The row is a flex line with a long sentence beside it: without a fixed basis the 44px button
+       is the first thing to shrink, and the audit measures the shrunk box, not the declared one. */
+    flex: 0 0 44px;
     width: 44px;
+    min-width: 44px;
     height: 44px;
     margin: -10px -6px -10px 0;
     padding: 0;
