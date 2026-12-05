@@ -85,7 +85,7 @@ replays exactly, and why the balance sweeps can measure the same game a player i
 
 Runs, seeds and bug reports also live on Discord: **https://discord.gg/u98XR5qXaf**.
 `#how-to-play` has the short guide, `#seeds-and-runs` collects replay links, every issue opened
-here is mirrored into `#bugs-and-balance`, and published releases are posted in `#announcements`.
+here is mirrored into `#🐛-bug-reports`, and published releases are posted in `#announcements`.
 
 ## The two chairs
 
