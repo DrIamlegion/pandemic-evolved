@@ -18,6 +18,36 @@
 >
 > **Play it:** [GitHub Pages](https://driamlegion.github.io/pandemic-evolved/) · [itch.io](https://driamlegion.itch.io/pandemic-evolved) — the itch build is the same `dist/` packaged for an HTML5 embed.
 
+## Take It & Make It Your Own (Open Base)
+
+**Pandemic: Evolved is an open base, not a locked product.** Everything that makes the game run — the seeded simulation, the evolution trees, the cure-side economy, the MapLibre theatre, the procedural sound, the phone shell — lives in this repository under the MIT licence, and it is here to be forked, modded, reskinned, gutted or expanded into a game that has nothing to do with outbreaks. Clone it, change the numbers, rename the pathogen, keep the bones and ship it as your own. No permission needed, no conversation first, no credit line beyond the licence notice.
+
+The parts that took the longest are the parts you are most free with. `src/game/` imports no React, so the whole engine can be lifted out and driven by your own UI; `src/components/` never reads prose from the simulation, so a reskin is styling and copy rather than surgery. Want a zombie outbreak, a fungal plague on Mars, or a corporate-acquisition simulator wearing the same HUD? Fork it and make it yours.
+
+### Quick Modding Map
+
+| To change | Start in | What is there |
+|---|---|---|
+| **Pathogen classes, traits, evolution trees** | `src/game/evolution.ts` | `PATHOGENS` (bacteria / virus / fungus / bio-weapon stat lines), `NODES` (every trait: category, tier, cost, prerequisites, stat effects, synergies) and `DIFFICULTIES`. A new branch or pathogen added here reaches the lab bench, the tooltips and the AI by itself. |
+| | `src/game/genes.ts`, `src/game/unique.ts` | The five-slot gene loadout, and each pathogen's unique power and its scaling. |
+| **Covert operations, cure pacing, balance constants** | `src/game/cure.ts` | The world's purse and prices in one object, `rolloutShare`, `CURE_WORLD`, `ERADICATION`, `BURNOUT`. |
+| | `src/game/ops.ts`, `src/game/institutions.ts` | The five covert orders, what they cost and what blocks them; the three institutions that run the cure and their alert/hardening rules. |
+| | `src/game/sim.ts` | `stepDay`, and the tuning objects it reads: `RESEARCH`, `TRANSMISSION`, `CARE`, `DNA_BONUS`, `WIN`, `SPEED_MS`. |
+| **Country/region data and MapLibre map styling** | `src/game/regions.ts` | The playable regions: population, climate, humidity, wealth, density, air and sea travel. `REGION_BY_ID` and the ISO member codes map them onto country shapes. |
+| | `src/game/map.ts`, `src/components/MapView.tsx` | TopoJSON → region outlines, camera framing and zoom floors, travel arcs, and the MapLibre style layers, colours and label rules. |
+| **HUD components and mobile layout** | `src/components/TopBar.tsx`, `src/components/SidePanel.tsx`, `src/components/TheatreChrome.tsx` | The readouts, the sidebar and the classic/theatre chrome. |
+| | `src/styles.css` | The frozen palette, every colour in one `:root` block, plus all breakpoints — including the phone shell and the bottom sheet behind the mobile beta. |
+
+### Run your fork
+
+```bash
+npm install
+npm run dev      # Vite dev server; open the printed http://127.0.0.1:5173
+npm run build    # tsc -b && vite build into dist/
+```
+
+No backend, no database, no API key and no account. Rename it in `index.html` and `src/config.ts` (`APP_VERSION`, the repository and Discord links) and the build stops calling itself Pandemic: Evolved. The full command list — tests, the balance sweeps, `npm run check` — is under [Run it locally](#run-it-locally).
+
 ## Why play
 
 - **Two chairs, one outbreak** — play the strain (evolve, spread across 34 regions, outrun the cure) or play the world (fund labs, roll out doses, close borders). The other side is simulated, not scripted, and a strain win and a cure win are two different games on the same seed.
