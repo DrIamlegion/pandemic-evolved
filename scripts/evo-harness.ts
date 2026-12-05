@@ -15,26 +15,34 @@ export {
 } from "../src/game/evolution";
 export {
   BREACH,
+  BUBBLE,
   CARE,
   CULTURE_REFUND,
   FIELD_SAMPLE,
+  INCUBATOR,
   LAB_PROTOCOL,
   VECTOR_TRAITS,
   alignSequence,
   alignmentPuzzle,
+  benchCulture,
   breachBlocked,
   breachContainment,
   breachTarget,
   buyNode,
   cancelIncubation,
   collectFieldSample,
+  expandIncubator,
+  focusCulture,
   markCaseRead,
   incubationDays,
   isLocked,
+  popBubble,
   refundFor,
   runInfiltration,
   runOperation,
   sellNode,
+  slotCapacity,
+  slotCost,
   startGame,
   startIncubation,
   stepDay,
@@ -43,6 +51,7 @@ export {
   titrationReading,
   titrationTarget,
 } from "../src/game/sim";
+export { deserializeRun, migrateSave, serializeRun } from "../src/game/storage";
 export { OPERATIONS, opCost, operationBlocked } from "../src/game/ops";
 export { caseFile } from "../src/game/casefile";
 export {

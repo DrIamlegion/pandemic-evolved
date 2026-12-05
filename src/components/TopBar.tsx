@@ -17,6 +17,8 @@ interface Props {
   onToggleLayout: () => void;
   /** The field manual, the same card the `?` key opens. */
   onFieldManual?: () => void;
+  /** Replay the first-run briefing from step one. */
+  onTutorial?: () => void;
   /** The field report, the card the chrome's REPORT BUG chip opens. */
   onBugReport?: () => void;
 }
@@ -37,6 +39,7 @@ export function TopBar({
   layout,
   onToggleLayout,
   onFieldManual,
+  onTutorial,
   onBugReport,
 }: Props) {
   const pathogen = PATHOGENS[st.pathogen];
@@ -76,6 +79,20 @@ export function TopBar({
               aria-haspopup="dialog"
             >
               MANUAL
+            </button>
+          )}
+          {onTutorial && (
+            <button
+              type="button"
+              className="hud-brand-link hud-brand-tutorial"
+              onClick={onTutorial}
+              title="Replay the field briefing"
+              aria-haspopup="dialog"
+            >
+              <span className="hud-tutorial-long">TUTORIAL</span>
+              <span className="hud-tutorial-short" aria-hidden="true">
+                GUIDE
+              </span>
             </button>
           )}
           <a

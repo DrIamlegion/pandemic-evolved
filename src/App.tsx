@@ -9,6 +9,9 @@ import { CaseFile } from "./components/CaseFile";
 import { InfiltrationModal } from "./components/InfiltrationModal";
 import { FieldManualModal } from "./components/FieldManualModal";
 import { BugReportModal } from "./components/BugReportModal";
+import { TutorialCard } from "./components/TutorialCard";
+import { RotateHint } from "./components/RotateHint";
+import { backBriefing, loadBriefing, nextBriefing, saveBriefing } from "./game/tutorial";
 import { DISCORD_INVITE_URL } from "./config";
 import { AudioToggle } from "./components/AudioToggle";
 import { LiveRegion } from "./components/LiveRegion";
@@ -22,12 +25,15 @@ import { clearRun, recordFinishedRun, saveRun } from "./game/storage";
 import { TOTAL_POP } from "./game/regions";
 import { complexitySurcharge } from "./game/evolution";
 import {
+  BUBBLE,
   SPEED_MS,
   alignSequence,
   breachContainment,
   buyNode,
   cancelIncubation,
   collectFieldSample,
+  expandIncubator,
+  focusCulture,
   markCaseRead,
   startIncubation,
   fireSpore,
@@ -59,6 +65,19 @@ import {
 import type { InfiltrationChallenge } from "./game/institutions";
 import type { CureActionId } from "./game/cure";
 
+/**
+ * A thumb needs a longer bubble than a pointer, and the bubble clock is a day count rather than a
+ * timer, so the run has to carry the answer. It is set where a player's run is created or resumed:
+ * `startGame`'s own default is what every sweep, fixture and replay keeps, which is what leaves the
+ * calibrated tables and the seed-and-day promise untouched.
+ */
+function tuneBubbleLife(st: GameState) {
+  const coarse =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(pointer: coarse) and (hover: none)").matches
+      : false;
+  st.bubbleLife = coarse ? BUBBLE.touchLifeDays : BUBBLE.lifeDays;
+}
 
 export default function App() {
   const gameRef = useRef<GameState | null>(null);
@@ -95,6 +114,9 @@ export default function App() {
   const [manualOpen, setManualOpen] = useState(false);
   // The field report is the manual's sibling: a layer above every screen, opened from the chrome.
   const [bugOpen, setBugOpen] = useState(false);
+  // The first-run briefing: null while it is closed, otherwise the step on screen. The step lives
+  // here and the dismissed flag in localStorage, so a replay does not re-enable the auto-open.
+  const [briefing, setBriefing] = useState<number | null>(null);
   // A fixture is a link under review, not the player's run: it is never written over their save.
   const fixtureRef = useRef(false);
 
@@ -163,7 +185,17 @@ export default function App() {
       let dirty = false;
 
       if (st) {
-        if (st.phase === "playing" && speed > 0 && page !== "lab" && !covert) {
+        // A blocking card holds the clock too: the map cannot be read behind it, and an award that
+        // ran out under a modal is exactly the loss the briefing promises does not happen.
+        if (
+          st.phase === "playing" &&
+          speed > 0 &&
+          page !== "lab" &&
+          !covert &&
+          !caseOpen &&
+          !manualOpen &&
+          !bugOpen
+        ) {
           acc += dt;
           let guard = 0;
           while (acc >= SPEED_MS[speed] && guard++ < 24 && st.phase === "playing") {
@@ -195,7 +227,7 @@ export default function App() {
     }, 120);
 
     return () => window.clearInterval(id);
-  }, [speed, page, covert]);
+  }, [speed, page, covert, caseOpen, manualOpen, bugOpen]);
 
   // Dev entry: ?seed=…&day=… boots a reproducible state instead of the start
   // screen, so a UI state can be reviewed without playing up to it.
@@ -319,6 +351,13 @@ export default function App() {
         if (e.key === "Escape" || e.key === "?") setManualOpen(false);
         return;
       }
+      // The briefing yields to one key, and only one: Esc closes it and remembers that it was
+      // closed, so it never reappears under the player's hands mid-run.
+      if (briefing !== null && e.key === "Escape") {
+        setBriefing(null);
+        saveBriefing({ step: briefing, done: true });
+        return;
+      }
       if (e.key === "?") {
         e.preventDefault();
         setManualOpen(true);
@@ -364,16 +403,20 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, caseOpen, bulletin, dismissBulletin, covert, manualOpen, bugOpen]);
+  }, [page, caseOpen, bulletin, dismissBulletin, covert, manualOpen, bugOpen, briefing]);
 
   const handleStart = (cfg: StartConfig) => {
     // A player's run always has an opponent; the calibrated sweeps and fixtures call `startGame`
     // without this flag, which is what keeps their numbers the numbers they were measured at.
     clearRun();
-    gameRef.current = startGame({ ...cfg, titan: true, live: true });
+    const game = startGame({ ...cfg, titan: true, live: true });
+    gameRef.current = game;
+    tuneBubbleLife(game);
     fixtureRef.current = false;
     setSelected(cfg.origin);
     setSpeed(1);
+    // First run on this browser, and only that one: a dismissed briefing stays dismissed.
+    if (!loadBriefing().done) setBriefing(0);
     bump();
   };
 
@@ -381,6 +424,7 @@ export default function App() {
   // reads the map they left; the clock is theirs to start.
   const handleContinue = (saved: GameState) => {
     gameRef.current = saved;
+    tuneBubbleLife(saved);
     fixtureRef.current = false;
     replayRef.current = null;
     recordedRef.current = false;
@@ -389,6 +433,7 @@ export default function App() {
     setSelected(saved.origin);
     setSpeed(0);
     if (saved.mode === "cure") setPage("world");
+    if (!loadBriefing().done) setBriefing(0);
     bump();
   };
 
@@ -405,9 +450,21 @@ export default function App() {
     if (game && startIncubation(game, nodeId)) bump();
   };
 
-  const handleCancelCulture = () => {
+  const handleCancelCulture = (nodeId?: string) => {
     const game = gameRef.current;
-    if (game && cancelIncubation(game)) bump();
+    if (game && cancelIncubation(game, nodeId)) bump();
+  };
+
+  // The incubation matrix: one more dish for the rest of the run, and the lens that picks which
+  // running culture the bench protocols are tuning.
+  const handleExpandIncubator = () => {
+    const game = gameRef.current;
+    if (game && expandIncubator(game)) bump();
+  };
+
+  const handleFocusCulture = (nodeId: string) => {
+    const game = gameRef.current;
+    if (game && focusCulture(game, nodeId)) bump();
   };
 
   // The two optional bench protocols. Both live on the culture the bay already shows, so nothing
@@ -519,7 +576,9 @@ export default function App() {
     const game = gameRef.current;
     if (!game || !game.moves.length) return;
     const moves = [...game.moves];
-    gameRef.current = startGame({ ...configOf(game), seed: game.seed });
+    const fresh = startGame({ ...configOf(game), seed: game.seed });
+    tuneBubbleLife(fresh);
+    gameRef.current = fresh;
     replayRef.current = { moves, cursor: 0 };
     recordedRef.current = true;
     setReplaying(true);
@@ -666,6 +725,8 @@ export default function App() {
             onBuy={handleBuy}
             onIncubate={handleIncubate}
             onCancelCulture={handleCancelCulture}
+            onExpandIncubator={handleExpandIncubator}
+            onFocusCulture={handleFocusCulture}
             onSell={handleSell}
             onSpore={handleSpore}
             onUnique={handleUnique}
@@ -714,6 +775,25 @@ export default function App() {
           </footer>
           {caseOpen && <CaseFile st={st} onClose={() => setCaseOpen(false)} />}
         </div>
+        {briefing !== null && (
+          <TutorialCard
+            step={briefing}
+            onNext={() => {
+              const next = nextBriefing({ step: briefing, done: false });
+              if (next.done) {
+                saveBriefing(next);
+                setBriefing(null);
+                return;
+              }
+              setBriefing(next.step);
+            }}
+            onBack={() => setBriefing(backBriefing({ step: briefing, done: false }).step)}
+            onDismiss={() => {
+              saveBriefing({ step: briefing, done: true });
+              setBriefing(null);
+            }}
+          />
+        )}
         {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
         {bugOpen && <BugReportModal st={st} onClose={() => setBugOpen(false)} />}
       </div>
@@ -746,6 +826,7 @@ export default function App() {
           />
         )}
         {replaying && <ReplayBanner onStop={exitReplay} dormant={runOver} />}
+        <RotateHint />
         <div className="theatre">
           {/* The map keeps the same surface class as classic, so the grid and the
               map backdrop come from one rule instead of a stage-wide duplicate. */}
@@ -776,6 +857,15 @@ export default function App() {
               aria-haspopup="dialog"
             >
               FIELD MANUAL · ?
+            </button>
+            <button
+              type="button"
+              className="layout-switch is-manual"
+              onClick={() => setBriefing(0)}
+              title="Replay the field briefing"
+              aria-haspopup="dialog"
+            >
+              FIELD BRIEFING
             </button>
             {/* The community pair sits with the manual: two quiet chips on the same rail, not a
                 second bar over the map. */}
@@ -820,6 +910,25 @@ export default function App() {
             unlocked={unlocked}
           />
         )}
+        {briefing !== null && (
+          <TutorialCard
+            step={briefing}
+            onNext={() => {
+              const next = nextBriefing({ step: briefing, done: false });
+              if (next.done) {
+                saveBriefing(next);
+                setBriefing(null);
+                return;
+              }
+              setBriefing(next.step);
+            }}
+            onBack={() => setBriefing(backBriefing({ step: briefing, done: false }).step)}
+            onDismiss={() => {
+              saveBriefing({ step: briefing, done: true });
+              setBriefing(null);
+            }}
+          />
+        )}
         {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
         {bugOpen && <BugReportModal st={st} onClose={() => setBugOpen(false)} />}
       </div>
@@ -856,8 +965,13 @@ export default function App() {
         layout={layout}
         onToggleLayout={toggleLayout}
         onFieldManual={() => setManualOpen(true)}
+        onTutorial={() => setBriefing(0)}
         onBugReport={() => setBugOpen(true)}
       />
+
+      {/* Under the instrument strip and in flow: in portrait it is a line the map gives up, not a
+          layer over the controls the run needs. Hidden by CSS on every wider or landscape shell. */}
+      <RotateHint />
 
       <div className="stage">
         <div className="map-area">
@@ -904,6 +1018,25 @@ export default function App() {
           challengeUrl={challengeUrl}
           gameUrl={base}
           unlocked={unlocked}
+        />
+      )}
+      {briefing !== null && (
+        <TutorialCard
+          step={briefing}
+          onNext={() => {
+            const next = nextBriefing({ step: briefing, done: false });
+            if (next.done) {
+              saveBriefing(next);
+              setBriefing(null);
+              return;
+            }
+            setBriefing(next.step);
+          }}
+          onBack={() => setBriefing(backBriefing({ step: briefing, done: false }).step)}
+          onDismiss={() => {
+            saveBriefing({ step: briefing, done: true });
+            setBriefing(null);
+          }}
         />
       )}
       {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}

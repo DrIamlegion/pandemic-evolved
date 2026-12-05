@@ -1,6 +1,7 @@
 import { DIFFICULTIES, PATHOGENS } from "./evolution";
 import { REGION_BY_ID } from "./regions";
-import type { GameMode, GameState, PathogenId } from "./types";
+import { BUBBLE } from "./sim";
+import type { Culture, GameMode, GameState, PathogenId } from "./types";
 
 /**
  * What the browser keeps between sessions: one run in progress, and the career record of finished
@@ -52,7 +53,20 @@ function migrateState(state: GameState): GameState {
   for (const key of MAP_DEFAULTS) {
     if (!bag[key] || typeof bag[key] !== "object" || Array.isArray(bag[key])) bag[key] = {};
   }
-  if (bag.incubating === undefined) bag.incubating = null;
+  // v1.4 widened the bench from one dish to a matrix: an old save's single culture becomes the
+  // first dish of the wider one, so a resumed run loses neither its reservation nor its days left.
+  if (!Array.isArray(bag.cultures)) {
+    bag.cultures = bag.incubating ? [bag.incubating as Culture] : [];
+  }
+  delete bag.incubating;
+  if (typeof bag.incubatorUpgrades !== "number" || !Number.isFinite(bag.incubatorUpgrades)) {
+    bag.incubatorUpgrades = 0;
+  }
+  if (bag.cultureFocus === undefined) bag.cultureFocus = null;
+  // The bubble clock is part of the run, not of the device it is opened on.
+  if (typeof bag.bubbleLife !== "number" || !Number.isFinite(bag.bubbleLife)) {
+    bag.bubbleLife = BUBBLE.lifeDays;
+  }
   return state;
 }
 

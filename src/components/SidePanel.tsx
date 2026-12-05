@@ -18,11 +18,14 @@ import {
   BREACH,
   LAB_PROTOCOL,
   alignmentPuzzle,
+  benchCulture,
   breachBlocked,
   breachTarget,
   globalFearPenalty,
   governmentResponse,
   isLocked,
+  slotCapacity,
+  slotCost,
   titrationReading,
   totals,
 } from "../game/sim";
@@ -74,8 +77,12 @@ interface Props {
   onBuy: (nodeId: string) => void;
   /** The lab's own purchase: start a culture instead of landing the trait now. */
   onIncubate?: (nodeId: string) => void;
-  /** Abandon the culture for half its price back. */
-  onCancelCulture?: () => void;
+  /** Abandon a culture for half its price back; with no id, the dish on the bench. */
+  onCancelCulture?: (nodeId?: string) => void;
+  /** Buy the next dish in the incubation matrix. */
+  onExpandIncubator?: () => void;
+  /** Put one running culture under the bench lens (alignment and titration read it). */
+  onFocusCulture?: (nodeId: string) => void;
   onSell: (nodeId: string) => void;
   onSpore: () => void;
   /** Force a vector corridor through the picked region's sealed border. */
@@ -234,6 +241,8 @@ export function SidePanel({
   onBuy,
   onIncubate,
   onCancelCulture,
+  onExpandIncubator,
+  onFocusCulture,
   onSell,
   onSpore,
   onOperation,
@@ -453,7 +462,9 @@ export function SidePanel({
   );
   // Genome complexity: the reason the tree cannot simply be bought out.
   const traits = Object.keys(st.purchased).length;
-  const cultureNode = st.incubating ? NODE_BY_ID[st.incubating.nodeId] : null;
+  const bench = benchCulture(st);
+  const cultureNode = bench ? NODE_BY_ID[bench.nodeId] : null;
+  const nextSlot = slotCost(st);
   const surcharge = complexitySurcharge(st.purchased, st.pathogen, st.taxScope);
   // The rail's summary: how much of each branch is already evolved. The lattice
   // itself lives on the laboratory page, so this only counts.
@@ -820,13 +831,13 @@ export function SidePanel({
   const genomeTotal = genome.reduce((n, g) => n + g.total, 0);
   // The two bench protocols: boards that exist only while the bay holds a dish. Both read the same
   // culture the header is counting down, so a plate without one is exactly the old plate.
-  const puzzle = st.incubating ? alignmentPuzzle(st) : null;
+  const puzzle = bench ? alignmentPuzzle(st) : null;
   const alignment = puzzle
-    ? { target: puzzle.target, start: puzzle.start, stabilized: st.incubating?.stabilized ?? false }
+    ? { target: puzzle.target, start: puzzle.start, stabilized: bench?.stabilized ?? false }
     : null;
-  const titration = st.incubating
+  const titration = bench
     ? {
-        done: st.incubating.titrated,
+        done: bench.titrated,
         window: LAB_PROTOCOL.resonance,
         read: (ph: number, temp: number) => titrationReading(st, ph, temp),
       }
@@ -875,10 +886,15 @@ export function SidePanel({
             <div className="wb-block">
               <header className="wb-head">
                 <span className="wb-micro">GENOMIC STRUCTURE // SEQUENCE 260 DNA</span>
-                {st.incubating && (
+                {st.cultures.length > 0 && (
                   <span className="wb-meta is-culture">
-                    ACTIVE CULTURE: {cultureNode?.name.toUpperCase() ?? st.incubating.nodeId} //{" "}
-                    {st.incubating.daysLeft}D
+                    DISHES: {st.cultures.length}/{slotCapacity(st)}
+                    {bench && (
+                      <>
+                        {" "}
+                        · BENCH: {cultureNode?.name.toUpperCase() ?? bench.nodeId} // {bench.daysLeft}D
+                      </>
+                    )}
                   </span>
                 )}
               </header>
@@ -933,6 +949,50 @@ export function SidePanel({
                 {genomeOwned}/{genomeTotal} TRAITS
               </span>
             </header>
+          {/* INCUBATION MATRIX — how many dishes this run can grow at once, what is growing in each,
+              which one the bench protocols tune, and the next dish for sale. The count is a reading
+              of the run, so the matrix header and the dossier cannot disagree about capacity. */}
+          <div className="lab-slots" role="group" aria-label="Incubation matrix">
+            <span className="lab-slots-label">
+              INCUBATION SLOTS <b>{st.cultures.length} / {slotCapacity(st)}</b>
+            </span>
+            <span className="lab-dishes">
+              {st.cultures.map((culture) => {
+                const dishNode = NODE_BY_ID[culture.nodeId];
+                const benched = bench?.nodeId === culture.nodeId;
+                return (
+                  <button
+                    key={culture.nodeId}
+                    type="button"
+                    className={`lab-dish${benched ? " is-benched" : ""}`}
+                    aria-pressed={benched}
+                    title={`Put ${dishNode?.name ?? culture.nodeId} under the bench lens`}
+                    onClick={() => onFocusCulture?.(culture.nodeId)}
+                  >
+                    {dishNode?.name.toUpperCase() ?? culture.nodeId} // {culture.daysLeft}D
+                  </button>
+                );
+              })}
+              {Array.from({ length: Math.max(0, slotCapacity(st) - st.cultures.length) }, (_, i) => (
+                <span key={`dish-empty-${i}`} className="lab-dish is-empty">
+                  EMPTY
+                </span>
+              ))}
+            </span>
+            {nextSlot === null ? (
+              <span className="lab-slots-max">MATRIX AT FULL WIDTH</span>
+            ) : (
+              <button
+                type="button"
+                className="lab-slot-buy"
+                onClick={() => onExpandIncubator?.()}
+                disabled={st.dna < nextSlot}
+                title="Widen the incubation matrix by one dish for the rest of the run"
+              >
+                + DISH // {nextSlot} DNA
+              </button>
+            )}
+          </div>
           <div className="lab-tabs" role="tablist" aria-label="Trait sections">
             {categories.map((c) => {
               const counts = genome.find((g) => g.category === c);

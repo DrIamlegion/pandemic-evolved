@@ -96,14 +96,15 @@ export function caseFile(st: GameState): CaseFileData {
       days: 0,
     });
   });
-  if (st.incubating) {
+  // Every dish in the matrix is an exhibit still growing; the matrix can hold more than one.
+  st.cultures.forEach((culture, index) => {
     specimens.push({
-      tag: `EV-${String(owned.length + 1).padStart(2, "0")}`,
-      name: NODE_BY_ID[st.incubating.nodeId]?.name ?? st.incubating.nodeId,
+      tag: `EV-${String(owned.length + index + 1).padStart(2, "0")}`,
+      name: NODE_BY_ID[culture.nodeId]?.name ?? culture.nodeId,
       growing: true,
-      days: st.incubating.daysLeft,
+      days: culture.daysLeft,
     });
-  }
+  });
   const growing = specimens.filter((s) => s.growing).length;
   const cultured = specimens.length - growing;
   const protocols: CaseProtocol[] = st.labProtocols.map((r) => ({

@@ -11,6 +11,21 @@ import { fmtCount } from "../game/format";
 import { everInfected } from "../game/sim";
 import { ROUTES, routeDuration, routeIntensity, routePoints, routeSpan, routeVertices } from "../game/traffic";
 import type { Bubble, FieldSample, RegionDef, RegionState } from "../game/types";
+
+/**
+ * The DNA mark on a collection bubble. It is the same double strand the HUD and the lab header draw,
+ * cut down to two bezier strands and four rungs so it still reads as a helix at map-glyph size.
+ * The amount sits beside it as text: an icon alone would not say how much a bubble is worth.
+ */
+function DnaMark() {
+  return (
+    <svg className="bubble-helix" viewBox="0 0 12 18" aria-hidden="true" focusable="false">
+      <path d="M2.5 1.5c7 3.2 0 6.3 7 9.5s0 4.6-7 5.5" />
+      <path d="M9.5 1.5c-7 3.2 0 6.3-7 9.5s0 4.6 7 5.5" />
+      <path d="M3 4.5h6M3 7.5h6M3 11h6M3 14h6" />
+    </svg>
+  );
+}
 import { cameraTargetFor, focusZoomFor, mapHighlight } from "../mapFocus";
 import { tooltipLines } from "../tooltipLines";
 import { useReducedMotion } from "../useReducedMotion";
@@ -1613,7 +1628,8 @@ export function MapView({
                   onMouseLeave={() => setHover((current) => (current === id ? null : current))}
                   onClick={() => onBubbleRef.current?.(bubble.id)}
                 >
-                  {`+${bubble.amount}`}
+                  <DnaMark />
+                  <b className="bubble-amount">{`+${bubble.amount}`}</b>
                 </button>
               )}
             </div>
@@ -1653,7 +1669,8 @@ export function MapView({
                 aria-label={`Collect ${bubble.amount} DNA`}
                 onClick={() => onBubbleRef.current?.(bubble.id)}
               >
-                {`+${bubble.amount}`}
+                <DnaMark />
+                <b className="bubble-amount">{`+${bubble.amount}`}</b>
               </button>
             );
           })}

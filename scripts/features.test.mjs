@@ -184,7 +184,7 @@ test("devolving refunds a share and refuses to strand its children", () => {
   assert.equal(sim.sellNode(chain, "t_air1"), true);
 });
 
-test("DNA bubbles are banked on click, or at the start of the next day", () => {
+test("DNA bubbles are banked on click, or when their days run out", () => {
   const clicked = sim.startGame({ ...BASE });
   let guard = 0;
   while (!clicked.bubbles.length && guard++ < 60) sim.stepDay(clicked);
@@ -200,6 +200,9 @@ test("DNA bubbles are banked on click, or at the start of the next day", () => {
   while (!ignored.bubbles.length && guard++ < 60) sim.stepDay(ignored);
   const owed = ignored.bubbles.reduce((n, b) => n + b.amount, 0);
   const before = ignored.dna;
+  // v1.4 gave an award a second day on the plate, so the first tick after it appears banks nothing.
+  sim.stepDay(ignored);
+  assert.equal(ignored.dna, before, "an ignored award waits out its lifetime");
   sim.stepDay(ignored);
   assert.equal(ignored.dna, before + owed, "ignoring a bubble must not lose the DNA");
 });

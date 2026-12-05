@@ -448,7 +448,7 @@ test("the environment rule names the platform, the launch mode and the orientati
   assert.equal(phone.displayLabel, "Standalone PWA");
   assert.equal(phone.orientation, "Portrait");
   assert.equal(phone.badge, "DETECTED: MOBILE / PWA");
-  assert.equal(phone.stamp, "v1.3 | Mobile / Touch | Standalone PWA | 420×912 Portrait");
+  assert.equal(phone.stamp, "v1.4 | Mobile / Touch | Standalone PWA | 420×912 Portrait");
 
   const desktop = detectEnvironment(ENV_DESKTOP);
   assert.equal(desktop.platform, "desktop");
@@ -514,11 +514,11 @@ test("the clipboard block is the category, the words and the diagnostics", () =>
   const text = ui.bugReport.bugReportMarkdown({
     category: "audio",
     description: "  Muting twice kills the music  ",
-    diagnostics: ["App: Pandemic: Evolved v1.3", "Viewport: 1440×900"],
+    diagnostics: ["App: Pandemic: Evolved v1.4", "Viewport: 1440×900"],
   });
   assert.ok(text.startsWith("**[DESKTOP] BUG LOG // AUDIO / CONTROLS**"));
   assert.ok(text.includes("Muting twice kills the music"), "the description is trimmed, not rewritten");
-  assert.ok(text.includes("- App: Pandemic: Evolved v1.3"));
+  assert.ok(text.includes("- App: Pandemic: Evolved v1.4"));
   assert.ok(text.includes("#bug-reports"), "the block says where it belongs");
   assert.ok(!text.includes("\n\n\n"), "no run of blank lines");
 
@@ -562,7 +562,7 @@ test("the GitHub link picks the template for the detected platform", () => {
   );
   assert.equal(desktop.searchParams.get("template"), "desktop-bug.yml");
   assert.equal(desktop.searchParams.get("title"), "[Desktop]: Visual / Map: Rail jumps");
-  assert.ok(desktop.searchParams.get("body").includes("- App: Pandemic: Evolved v1.3"));
+  assert.ok(desktop.searchParams.get("body").includes("- App: Pandemic: Evolved v1.4"));
 
   const mobile = make(detectEnvironment(ENV_MOBILE_PWA));
   assert.equal(mobile.searchParams.get("template"), "mobile-bug.yml");
@@ -606,7 +606,7 @@ test("the after-action post closes on a playable challenge link", () => {
     runUrl,
     synergies: ["Clotting + Necrosis", "Airborne + Waterborne"],
   });
-  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.3**"));
+  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.4**"));
   assert.ok(text.includes("- Outcome: OUTBREAK COMPLETE"));
   assert.ok(text.includes("- Chair: Bacteria · Normal"), "the pathogen and the difficulty");
   assert.ok(text.includes(`- Origin: United States · ended day ${st.day}`));

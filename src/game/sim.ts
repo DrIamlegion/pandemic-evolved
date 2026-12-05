@@ -67,6 +67,7 @@ import type {
   GameMode,
   EvolutionNode,
   GameState,
+  Culture,
   GeneId,
   NewsKind,
   NewsTopic,
@@ -917,9 +918,25 @@ export function breachContainment(st: GameState, iso: string | null): string | n
   return null;
 }
 
+/**
+ * How long an award stays on the map, in simulation days.
+ *
+ * One day was the whole of v1.3: at speed 3 (450 ms a day) a bubble was gone before a thumb could
+ * cross the plate, and a phone player lost the timing on nearly every award. Two days at the desk
+ * and three on a touch screen (+50%) is the generous end that still lets a run be a function of its
+ * seed and day count — the timers are day counts, never the wall clock, so a paused game holds them
+ * exactly as it holds everything else.
+ */
+export const BUBBLE = {
+  lifeDays: 2,
+  touchLifeDays: 3,
+  /** Beyond this the plate is a spreadsheet, not a map. */
+  max: 18,
+} as const;
+
 function pushBubble(st: GameState, regionId: string, amount: number) {
   st.bubbles.push({ id: ++st.seq, regionId, amount, bornAt: performance.now(), bornDay: st.day });
-  if (st.bubbles.length > 18) st.bubbles.shift();
+  if (st.bubbles.length > BUBBLE.max) st.bubbles.shift();
 }
 
 function grant(st: GameState, amount: number) {
@@ -929,7 +946,7 @@ function grant(st: GameState, amount: number) {
 
 /**
  * Infection awards become bubbles, not instant DNA: the player collects them by
- * clicking, and anything ignored is collected at the start of the next day, so a
+ * clicking, and anything ignored is collected when its days run out, so a
  * player who never clicks and a bot that never clicks end up in the same place.
  */
 function award(st: GameState, amount: number, regionId: string) {
@@ -953,12 +970,13 @@ export function popBubble(st: GameState, id: number): number {
   return bubble.amount;
 }
 
-/** Bubbles left alone are banked at the start of the next day: a run that never
- *  clicks loses nothing but the timing, and one that clicks gains only that. */
+/** Bubbles left alone are banked when their days run out: a run that never clicks
+ *  loses nothing but the timing, and one that clicks gains only that. */
 function collectDueBubbles(st: GameState) {
-  const due = st.bubbles.filter((b) => st.day > b.bornDay);
+  const life = Math.max(1, st.bubbleLife ?? BUBBLE.lifeDays);
+  const due = st.bubbles.filter((b) => st.day - b.bornDay >= life);
   if (!due.length) return false;
-  st.bubbles = st.bubbles.filter((b) => st.day <= b.bornDay);
+  st.bubbles = st.bubbles.filter((b) => st.day - b.bornDay < life);
   for (const b of due) grant(st, b.amount);
   return true;
 }
@@ -1104,7 +1122,10 @@ export function startGame(cfg: StartConfig): GameState {
     titan: cfg.titan ? createTitan(mode, difficulty.id, seed) : null,
     mutationCounter: 0,
     milestoneFlags: {},
-    incubating: null,
+    cultures: [],
+    incubatorUpgrades: 0,
+    cultureFocus: null,
+    bubbleLife: BUBBLE.lifeDays,
     incubated: {},
     lastCulture: null,
     caseUnread: 0,
@@ -1235,8 +1256,8 @@ export function sellNode(st: GameState, nodeId: string): boolean {
 /**
  * Mutation incubation — the lab's own realism, not a rule the calibrated tables see.
  *
- * A trait the player picks is paid for at once and then grown: one culture at a time, 3 to 7 days.
- * The clock in a cure run (`autoEvolve`) and every balance sweep call `buyNode` directly, so the
+ * A trait the player picks is paid for at once and then grown: one dish per free slot, 3 to 7 days
+ * each. The clock in a cure run (`autoEvolve`) and every balance sweep call `buyNode` directly, so the
  * 222/288 gate and the cure sweep still measure instant mutations; only the player's chair waits.
  *
  * The duration is data, not a dice roll: 4 days for a tier-one trait, one more per tier, a day
@@ -1251,6 +1272,60 @@ export function incubationDays(node: EvolutionNode, pathogen: PathogenId): numbe
 
 /** A cancelled culture gives back half of what it was paid: the rest is the work already done. */
 export const CULTURE_REFUND = 0.5;
+
+/**
+ * The incubation matrix: how many dishes the lab can grow at once, and what the next one costs.
+ *
+ * The matrix starts where v1.3 left it — one dish — and widens twice. The prices climb faster than
+ * the genome's own tier ladder because a second dish is not a trait: it buys days of wall time, which
+ * is the scarcest thing in a run where the cure clock never stops. The cap stays at three so the lab
+ * is still a set of choices rather than a queue.
+ */
+export const INCUBATOR = {
+  base: 1,
+  max: 3,
+  /** DNA for the second dish, then the third. */
+  costs: [16, 34],
+} as const;
+
+/** How many dishes this run can grow at once. */
+export function slotCapacity(st: GameState): number {
+  return Math.min(INCUBATOR.max, INCUBATOR.base + Math.max(0, st.incubatorUpgrades ?? 0));
+}
+
+/** What the next dish costs, or null when the matrix is at full width. */
+export function slotCost(st: GameState): number | null {
+  const next = slotCapacity(st);
+  if (next >= INCUBATOR.max) return null;
+  return INCUBATOR.costs[next - INCUBATOR.base] ?? null;
+}
+
+/** Buy the next dish. The DNA leaves the purse; the matrix widens for the rest of the run. */
+export function expandIncubator(st: GameState): boolean {
+  const cost = slotCost(st);
+  if (cost === null || st.dna < cost) return false;
+  st.dna -= cost;
+  st.incubatorUpgrades = Math.max(0, st.incubatorUpgrades ?? 0) + 1;
+  return true;
+}
+
+/**
+ * The dish on the bench: the culture the player last picked, or the oldest one running.
+ *
+ * The two bench protocols tune one dish at a time — a sequence is read by one lens — so a matrix
+ * that grows three cultures still has one of them under the scope, and the bay says which.
+ */
+export function benchCulture(st: GameState): Culture | null {
+  const list = st.cultures ?? [];
+  return list.find((culture) => culture.nodeId === st.cultureFocus) ?? list[0] ?? null;
+}
+
+/** Put one running culture under the bench lens. */
+export function focusCulture(st: GameState, nodeId: string): boolean {
+  if (!(st.cultures ?? []).some((culture) => culture.nodeId === nodeId)) return false;
+  st.cultureFocus = nodeId;
+  return true;
+}
 
 /**
  * The two bench protocols on a running culture — a player's own hands, not a rule.
@@ -1279,7 +1354,7 @@ export type DnaBase = (typeof LAB_PROTOCOL.bases)[number];
  *  answer, hashed from the run's seed and the node — no clock, no `st.rng`, so reopening the bay on
  *  the same day shows the same board. */
 function labRoll(st: GameState, salt: number): number {
-  const key = st.incubating?.nodeId ?? "";
+  const key = benchCulture(st)?.nodeId ?? "";
   let h = (st.seed ^ Math.imul(salt + 1, 0x9e3779b1)) >>> 0;
   for (let i = 0; i < key.length; i++) {
     h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
@@ -1294,7 +1369,7 @@ export interface SequencePuzzle {
 }
 
 export function alignmentPuzzle(st: GameState): SequencePuzzle | null {
-  if (!st.incubating) return null;
+  if (!benchCulture(st)) return null;
   const bases = LAB_PROTOCOL.bases;
   const target = [0, 1, 2].map(
     (_unused, i) => bases[Math.floor(labRoll(st, 11 + i * 7) * bases.length) % bases.length],
@@ -1310,7 +1385,7 @@ export function alignmentPuzzle(st: GameState): SequencePuzzle | null {
  * but never below one day, so it still comes through `stepDay` like every other culture.
  */
 export function alignSequence(st: GameState, answer: readonly string[]): boolean {
-  const culture = st.incubating;
+  const culture = benchCulture(st);
   const puzzle = alignmentPuzzle(st);
   if (!culture || culture.stabilized || !puzzle) return false;
   if (answer.length !== puzzle.target.length) return false;
@@ -1323,7 +1398,7 @@ export function alignSequence(st: GameState, answer: readonly string[]): boolean
 
 /** Where the culture wants its media: pH and temperature, seeded from seed and node. */
 export function titrationTarget(st: GameState): { ph: number; temp: number } | null {
-  if (!st.incubating) return null;
+  if (!benchCulture(st)) return null;
   const { ph, temp } = LAB_PROTOCOL;
   const phValue = Math.round((ph.from + Math.round(labRoll(st, 31) * ph.levels) * ph.step) * 100) / 100;
   const tempValue =
@@ -1343,7 +1418,7 @@ export function titrationReading(st: GameState, phValue: number, tempValue: numb
 
 /** Protocol B. In the window, the sample gives up two DNA of extra yield; outside it, nothing. */
 export function titrateCulture(st: GameState, phValue: number, tempValue: number): boolean {
-  const culture = st.incubating;
+  const culture = benchCulture(st);
   if (!culture || culture.titrated) return false;
   if (titrationReading(st, phValue, tempValue) < LAB_PROTOCOL.resonance) return false;
   culture.titrated = true;
@@ -1354,15 +1429,19 @@ export function titrateCulture(st: GameState, phValue: number, tempValue: number
 
 /**
  * Start growing a trait. The DNA leaves the purse now — a reservation, not a purchase — and the
- * trait lands when `advanceIncubation` reaches its last day. One culture at a time.
+ * trait lands when `advanceIncubation` reaches its last day. One dish per free slot.
  */
 export function startIncubation(st: GameState, nodeId: string): boolean {
   const node = NODE_BY_ID[nodeId];
-  if (!node || st.incubating || !canBuy(st, node)) return false;
+  if (!node || !canBuy(st, node)) return false;
+  const cells = st.cultures ?? [];
+  if (cells.length >= slotCapacity(st)) return false;
+  // The price is already spent, so the same trait must not be grown twice in parallel.
+  if (cells.some((culture) => culture.nodeId === nodeId)) return false;
   const paid = nodeCost(node, st.pathogen, st.purchased, st.taxScope);
   st.dna -= paid;
   const totalDays = incubationDays(node, st.pathogen);
-  st.incubating = { nodeId, daysLeft: totalDays, totalDays, paid, stabilized: false, titrated: false };
+  st.cultures = [...cells, { nodeId, daysLeft: totalDays, totalDays, paid, stabilized: false, titrated: false }];
   return true;
 }
 
@@ -1377,27 +1456,43 @@ export function markCaseRead(st: GameState): boolean {
   return true;
 }
 
-/** Abandon the culture for half its price back. The slot frees up the same day. */
-export function cancelIncubation(st: GameState): number {
-  const culture = st.incubating;
+/** Abandon a culture for half its price back. Its dish frees up the same day. */
+export function cancelIncubation(st: GameState, nodeId?: string): number {
+  const cells = st.cultures ?? [];
+  const culture = nodeId ? cells.find((entry) => entry.nodeId === nodeId) : benchCulture(st);
   if (!culture) return 0;
   const back = Math.floor(culture.paid * CULTURE_REFUND);
   st.dna += back;
-  st.incubating = null;
+  st.cultures = cells.filter((entry) => entry !== culture);
+  if (st.cultureFocus === culture.nodeId) st.cultureFocus = st.cultures[0]?.nodeId ?? null;
   return back;
 }
 
 /**
- * The culture's day. Landing it is the same purchase `buyNode` makes, minus the price (already
- * paid): the trait is marked as grown, so a synergy can pair it, and the lab gets its line.
+ * The cultures' day. Every dish counts down on the same clock, and the ones that reach zero land on
+ * the day they finish — so a wide matrix is a wider bench, never a shortcut past the cure clock.
  */
 function advanceIncubation(st: GameState) {
-  const culture = st.incubating;
-  if (!culture) return;
-  culture.daysLeft -= 1;
-  if (culture.daysLeft > 0) return;
+  if (!st.cultures?.length) return;
+  const landed: Culture[] = [];
+  for (const culture of st.cultures) {
+    culture.daysLeft -= 1;
+    if (culture.daysLeft <= 0) landed.push(culture);
+  }
+  if (!landed.length) return;
+  st.cultures = st.cultures.filter((culture) => !landed.includes(culture));
+  if (st.cultureFocus && landed.some((culture) => culture.nodeId === st.cultureFocus)) {
+    st.cultureFocus = st.cultures[0]?.nodeId ?? null;
+  }
+  for (const culture of landed) landCulture(st, culture);
+}
+
+/**
+ * Landing a culture is the same purchase `buyNode` makes, minus the price (already paid): the trait
+ * is marked as grown, so a synergy can pair it, and the lab gets its line.
+ */
+function landCulture(st: GameState, culture: Culture) {
   const node = NODE_BY_ID[culture.nodeId];
-  st.incubating = null;
   if (!node) return;
   st.purchased[node.id] = true;
   st.incubated[node.id] = true;

@@ -1,4 +1,4 @@
-<h1 align="center">Pandemic: Evolved <sub>v1.3</sub></h1>
+<h1 align="center">Pandemic: Evolved <sub>v1.4</sub></h1>
 
 <p align="center"><strong>Evolve a pathogen, outrun the cure — the whole outbreak runs in your browser tab.</strong></p>
 
@@ -14,7 +14,7 @@
 
 <p align="center"><sub>A brutal virus run, live: day 161 to 175, 2.8 → 4.6 billion infected, and the cure program climbing from 75% to 88% underneath it.</sub></p>
 
-> **Mobile Touch HUD & Full-Screen PWA are in Public Beta.** As of v1.3 the phone shell — bottom sheet, thumb-sized controls, installable full-screen app — is playable but still moving. Touch viewports show a `MOBILE BETA` badge next to the version on the start screen; anything that misfits is worth a [bug report](https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml).
+> **Mobile Touch HUD & Full-Screen PWA are in Public Beta.** As of v1.4 the phone shell — bottom sheet, thumb-sized controls, installable full-screen app — is playable but still moving. Portrait phones get a dismissible line recommending landscape, where the plate is widest; portrait itself plays the same run. Touch viewports show a `MOBILE BETA` badge next to the version on the start screen; anything that misfits is worth a [bug report](https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml).
 >
 > **Play it:** [GitHub Pages](https://driamlegion.github.io/pandemic-evolved/) · [itch.io](https://driamlegion.itch.io/pandemic-evolved) — the itch build is the same `dist/` packaged for an HTML5 embed.
 
@@ -102,9 +102,14 @@ Both chairs play the same outbreak and the same seed: the other side is simulate
   next one, so a genome is a set of choices rather than a shopping list.
 - **Mutation matrix** — four rooms (transmission, symptoms, abilities, vaccine) plus the pathogen's
   own unique power. Prerequisites gate the deeper tiers.
-- **Incubation** — a trait you pick in the lab is *grown*, not bought: 3–7 days depending on tier and
-  pathogen, one dish at a time, half the DNA back if you abandon it. Only grown traits can form the
-  eight **genetic synergies**, which pay on top of the two traits' own lines.
+- **Incubation matrix** — a trait you pick in the lab is *grown*, not bought: 3–7 days depending on
+  tier and pathogen, half the DNA back if you abandon it. The matrix starts with one dish and widens
+  twice (+16 and +34 DNA) to three, so a late run can grow two or three traits at once; the workbench
+  header reads `INCUBATION SLOTS X / Y` and the bench lens picks which dish the protocols tune. Only
+  grown traits can form the eight **genetic synergies**, which pay on top of the traits' own lines.
+- **Awards on the map** — an infection's DNA lands as a bubble marked with the strain's helix, worth
+  two days on the plate (three on a touch screen). The clock is held while the lab or a card is open,
+  so nothing expires under your hands, and an award nobody taps is still banked when its days run out.
 - **Sequence alignment** (genome plate, optional) — match three base pairs to the target sequence and
   the culture lands a day earlier.
 - **Media titration** (optical plate, optional) — bring pH and temperature into a ≥ 92% resonance
@@ -137,6 +142,8 @@ the **STRAIN DOSSIER** (laboratory footer, or the summary plate on the result ca
 
 ## Field manual & audio
 
+The first run on a browser opens a four-step **field briefing** (inspect a region, harvest an award,
+open the lab, counter the cure); `TUTORIAL` in the instrument bar replays it, and `Esc` closes it.
 `?` opens the four-tab **field manual** from any screen; `Esc` closes it. The sound is synthesized at
 runtime (no audio files): relay clicks, sample pings, lock-in chords, low warning pulses and news
 ticks. `AUDIO: ON` / `MUTED` sits in the setup header, the HUD and the lab topbar, and `M` toggles it.

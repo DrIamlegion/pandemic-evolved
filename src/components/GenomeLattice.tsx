@@ -17,7 +17,14 @@ import {
   layoutLattice,
   layoutTree,
 } from "../game/lattice";
-import { CONTAMINATION, CULTURE_REFUND, incubationDays, isLocked, refundFor } from "../game/sim";
+import {
+  CONTAMINATION,
+  CULTURE_REFUND,
+  incubationDays,
+  isLocked,
+  refundFor,
+  slotCapacity,
+} from "../game/sim";
 import { activeSynergies, synergyOf } from "../game/evolution";
 import type { EvolutionNode, GameState } from "../game/types";
 import { BioScan25D, projectedImpact } from "./BioScan25D";
@@ -30,7 +37,7 @@ interface Props {
   onBuy: (nodeId: string) => void;
   onSell: (nodeId: string) => void;
   /** The laboratory's culture slot: cancel it for half the price back. */
-  onCancelCulture?: () => void;
+  onCancelCulture?: (nodeId?: string) => void;
   /** Hex scale: the summoned lab has room for bigger cells than the rail. */
   scale?: number;
   /** The laboratory page draws the dossier in its own right-hand column. */
@@ -112,7 +119,7 @@ export function TraitDossier({
   node: EvolutionNode | null;
   onBuy: (nodeId: string) => void;
   onSell: (nodeId: string) => void;
-  onCancelCulture?: () => void;
+  onCancelCulture?: (nodeId?: string) => void;
   /** Open the other half of a pair in the matrix, switching rooms when it lives in another one. */
   onJump?: (nodeId: string) => void;
 }) {
@@ -139,9 +146,9 @@ export function TraitDossier({
   // The hypothesis on the table: what this trait would do to the body, while it is still unbought.
   const projected = owned ? "" : projectedImpact(node);
 
-  // The culture slot: this trait's in it, or somebody else's is. One dish, one mutation.
-  const culture = st.incubating && st.incubating.nodeId === node.id ? st.incubating : null;
-  const slotBusy = Boolean(st.incubating) && !culture;
+  // The matrix: this trait has its own dish, or every dish is taken by somebody else's culture.
+  const culture = st.cultures.find((entry) => entry.nodeId === node.id) ?? null;
+  const slotBusy = !culture && st.cultures.length >= slotCapacity(st);
   const cultureDays = culture ? culture.totalDays : incubationDays(node, st.pathogen);
   const culturePct = culture
     ? Math.round(((culture.totalDays - culture.daysLeft) / Math.max(1, culture.totalDays)) * 100)
@@ -220,7 +227,7 @@ export function TraitDossier({
   const action = culture
     ? `INCUBATING // ${culture.daysLeft}D`
     : slotBusy
-      ? "INCUBATION SLOT BUSY"
+      ? `INCUBATION MATRIX FULL // ${st.cultures.length}/${slotCapacity(st)}`
       : owned
     ? hasChildren
       ? "DEVOLVE • DEPENDANTS FIRST"
@@ -238,7 +245,7 @@ export function TraitDossier({
   const why = culture
     ? `A culture of ${node.name} is already growing`
     : slotBusy
-      ? "The incubation slot is busy with another culture"
+      ? `All ${slotCapacity(st)} incubation dishes are growing another trait`
       : owned
         ? hasChildren
           ? "Devolve the traits it unlocks first"
@@ -347,7 +354,7 @@ export function TraitDossier({
               <button
                 type="button"
                 className="dc-cancel"
-                onClick={() => onCancelCulture?.()}
+                onClick={() => onCancelCulture?.(node.id)}
                 title={`Abandon the culture: ${Math.floor(culture.paid * CULTURE_REFUND)} of its ${culture.paid} DNA comes back`}
               >
                 CANCEL CULTURE · +{Math.floor(culture.paid * CULTURE_REFUND)} DNA
@@ -507,6 +514,7 @@ export function GenomeLattice({
   onSelect,
   onBuy,
   onSell,
+  onCancelCulture,
   scale = 1,
   showDossier = true,
   onJump,
@@ -643,6 +651,7 @@ export function GenomeLattice({
             const owned = Boolean(st.purchased[node.id]);
             const locked = isLocked(st, node);
             const affordable = !owned && !locked && Math.floor(st.dna) >= cost;
+            const dish = st.cultures.find((entry) => entry.nodeId === node.id) ?? null;
             const cls = [
               "hex",
               owned ? "owned" : "",
@@ -650,7 +659,7 @@ export function GenomeLattice({
               affordable ? "affordable" : "",
               selected === node.id ? "sel" : "",
               trace.nodes.has(node.id) ? "is-traced" : "",
-              st.incubating?.nodeId === node.id ? "is-incubating" : "",
+              dish ? "is-incubating" : "",
             ]
               .filter(Boolean)
               .join(" ");
@@ -689,10 +698,10 @@ export function GenomeLattice({
                   ) : null}
                   <TraitIcon category={node.category} />
                   <span className="hex-name">{node.name}</span>
-                  {st.incubating && st.incubating.nodeId === node.id ? (
+                  {dish ? (
                     <span
                       className="hex-culture"
-                      title={`Incubating: ${st.incubating.daysLeft} of ${st.incubating.totalDays} days left`}
+                      title={`Incubating: ${dish.daysLeft} of ${dish.totalDays} days left`}
                     >
                       <svg className="hc-ring" viewBox="0 0 20 20" aria-hidden="true">
                         <circle className="hc-track" cx="10" cy="10" r="7.5" />
@@ -703,14 +712,12 @@ export function GenomeLattice({
                           r="7.5"
                           style={{
                             strokeDasharray: `${
-                              ((st.incubating.totalDays - st.incubating.daysLeft) /
-                                Math.max(1, st.incubating.totalDays)) *
-                              47.1
+                              ((dish.totalDays - dish.daysLeft) / Math.max(1, dish.totalDays)) * 47.1
                             } 47.1`,
                           }}
                         />
                       </svg>
-                      <b>{st.incubating.daysLeft}D</b>
+                      <b>{dish.daysLeft}D</b>
                     </span>
                   ) : (
                     <span className="hex-cost">{owned ? "✓" : cost}</span>
@@ -734,7 +741,14 @@ export function GenomeLattice({
       </div>
 
       {showDossier && (
-        <TraitDossier st={st} node={sel} onBuy={onBuy} onSell={onSell} onJump={onJump} />
+        <TraitDossier
+          st={st}
+          node={sel}
+          onBuy={onBuy}
+          onSell={onSell}
+          onCancelCulture={onCancelCulture}
+          onJump={onJump}
+        />
       )}
     </>
   );

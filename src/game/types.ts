@@ -539,6 +539,12 @@ export interface GameState {
   researchCapacity: number;
   bubbles: Bubble[];
   /**
+   * Days a bubble stays tappable before the run banks it. Set once when the run starts: a touch
+   * screen gets the longer clock (a thumb needs the extra day), and the value is part of the save
+   * so a resumed run keeps the one it was played on.
+   */
+  bubbleLife: number;
+  /**
    * A player's run rather than a sweep, a fixture replayed by the gate or the clock. Field samples are
    * a map interaction, so `stepDay` only scatters them where somebody can click one; every calibrated
    * arm leaves this false and therefore sees an empty array.
@@ -566,11 +572,15 @@ export interface GameState {
   mutationCounter: number;
   milestoneFlags: Record<string, true>;
   /**
-   * The single culture the player's lab is growing, or null. Only the player's own purchases are
-   * cultured: the clock (`autoEvolve`) and every balance sweep call `buyNode` directly, so the
-   * calibrated tables still describe instant mutations.
+   * The cultures the player's lab is growing, in the order they were started. Only the player's own
+   * purchases are cultured: the clock (`autoEvolve`) and every balance sweep call `buyNode`
+   * directly, so the calibrated tables still describe instant mutations.
    */
-  incubating: Culture | null;
+  cultures: Culture[];
+  /** Slots bought beyond `INCUBATOR.base`; the matrix caps at `INCUBATOR.max`. */
+  incubatorUpgrades: number;
+  /** Which running culture the bench protocols (alignment, titration) are tuning. */
+  cultureFocus: string | null;
   /** Traits that came out of a culture. Genetic synergies only pair what was actually grown. */
   incubated: Record<string, true>;
   /** The last culture that landed, for the lab's own completion line. */

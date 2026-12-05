@@ -1,5 +1,5 @@
 import { NODES, isClosedOn, nodeCost } from "../game/evolution";
-import { isLocked } from "../game/sim";
+import { isLocked, slotCapacity } from "../game/sim";
 import type { GameState } from "../game/types";
 
 /**
@@ -16,7 +16,10 @@ import type { GameState } from "../game/types";
 export type LabDoorStatus = "mutation" | "ready" | null;
 
 export function labDoorStatus(st: GameState): LabDoorStatus {
-  if (st.mode !== "pathogen" || st.phase !== "playing" || st.incubating) return null;
+  // A door with a free dish and DNA behind it still reads READY; only a full matrix is busy enough
+  // to say nothing.
+  if (st.mode !== "pathogen" || st.phase !== "playing") return null;
+  if (st.cultures.length >= slotCapacity(st)) return null;
   // A landing is news for the day it happens and the day after; after that the door is a door.
   if (st.lastCulture && st.day - st.lastCulture.day <= 1) return "mutation";
   const dna = Math.floor(st.dna);
