@@ -32,7 +32,8 @@ before(async () => {
   sim = await import(pathToFileURL(resolve(OUT, "evo-harness.mjs")).href);
 });
 
-const run = () =>
+/** A player's run: `live` is the flag the app sets, and the one the longer window hangs on. */
+const run = (live = true) =>
   sim.startGame({
     diseaseName: "Award Strain",
     pathogen: "bacteria",
@@ -40,6 +41,7 @@ const run = () =>
     origin: "usa",
     seed: 7,
     mode: "pathogen",
+    live,
   });
 
 /** A run with at least one award on the plate, and the award it is named by. */
@@ -94,6 +96,21 @@ test("a touch screen gets half again as long", () => {
 
   const resumed = sim.deserializeRun(sim.serializeRun(st));
   assert.equal(resumed.bubbleLife, sim.BUBBLE.touchLifeDays, "the run, not the device, holds it");
+});
+
+test("a calibrated arm keeps the one-day clock the gate was measured at", () => {
+  const st = run(false);
+  let guard = 0;
+  while (st.bubbles.length === 0 && guard++ < 60) sim.stepDay(st);
+  const bubble = st.bubbles[0];
+  const purse = st.dna;
+  sim.stepDay(st);
+  assert.equal(
+    st.bubbles.some((b) => b.id === bubble.id),
+    false,
+    "a sweep's award is banked on the next day, exactly as v1.3 did",
+  );
+  assert.ok(st.dna >= purse + bubble.amount);
 });
 
 test("clicking banks the award at once, and only once", () => {

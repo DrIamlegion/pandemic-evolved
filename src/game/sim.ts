@@ -970,10 +970,20 @@ export function popBubble(st: GameState, id: number): number {
   return bubble.amount;
 }
 
+/**
+ * How long this run holds an award. The player's clock is the generous one; a sweep's is the one the
+ * gate was measured at, because a day of later DNA is a day of later purchases and the calibrated
+ * arms buy on the purse they have. Same split as field samples — a map interaction only a live run
+ * gets — so widening the window for a thumb cannot move 222/288.
+ */
+function bubbleLife(st: GameState): number {
+  return st.live ? Math.max(1, st.bubbleLife ?? BUBBLE.lifeDays) : 1;
+}
+
 /** Bubbles left alone are banked when their days run out: a run that never clicks
  *  loses nothing but the timing, and one that clicks gains only that. */
 function collectDueBubbles(st: GameState) {
-  const life = Math.max(1, st.bubbleLife ?? BUBBLE.lifeDays);
+  const life = bubbleLife(st);
   const due = st.bubbles.filter((b) => st.day - b.bornDay >= life);
   if (!due.length) return false;
   st.bubbles = st.bubbles.filter((b) => st.day - b.bornDay < life);
