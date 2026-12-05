@@ -18,6 +18,22 @@
 >
 > **Play it:** [GitHub Pages](https://driamlegion.github.io/pandemic-evolved/) · [itch.io](https://driamlegion.itch.io/pandemic-evolved) — the itch build is the same `dist/` packaged for an HTML5 embed.
 
+## What's new in v1.4
+
+- **Awards wait for you.** A DNA bubble holds the map for two days (three on a touch screen), the
+  clock stops while the lab, the strain dossier, the field manual or the report card is open, and an
+  award nobody taps is still banked when its window runs out.
+- **Helix badges.** Every award carries the strain's two-strand helix and its `+N` in one pill, on a
+  44×44 touch target.
+- **A wider incubation matrix.** The lab grows one dish and can buy two more (+16, then +34 DNA) to
+  run three cultures at once; the workbench header reads `INCUBATION SLOTS X / Y`.
+- **A first-run field briefing.** Four steps — inspect a region, harvest an award, open the lab,
+  counter the cure — shown once per browser, replayable from `TUTORIAL` in the instrument bar.
+- **Phones.** Portrait gets a dismissible "rotate for the widest map" line, and the rotate line, dish
+  chips, briefing buttons and award targets all keep the 44 px floor.
+
+[v1.4.0 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.4.0)
+
 ## Take It & Make It Your Own (Open Base)
 
 **Pandemic: Evolved is an open base, not a locked product.** Everything that makes the game run — the seeded simulation, the evolution trees, the cure-side economy, the MapLibre theatre, the procedural sound, the phone shell — lives in this repository under the MIT licence, and it is here to be forked, modded, reskinned, gutted or expanded into a game that has nothing to do with outbreaks. Clone it, change the numbers, rename the pathogen, keep the bones and ship it as your own. No permission needed, no conversation first, no credit line beyond the licence notice.
@@ -33,6 +49,11 @@ The parts that took the longest are the parts you are most free with. `src/game/
 | **Covert operations, cure pacing, balance constants** | `src/game/cure.ts` | The world's purse and prices in one object, `rolloutShare`, `CURE_WORLD`, `ERADICATION`, `BURNOUT`. |
 | | `src/game/ops.ts`, `src/game/institutions.ts` | The five covert orders, what they cost and what blocks them; the three institutions that run the cure and their alert/hardening rules. |
 | | `src/game/sim.ts` | `stepDay`, and the tuning objects it reads: `RESEARCH`, `TRANSMISSION`, `CARE`, `DNA_BONUS`, `WIN`, `SPEED_MS`. |
+| **Incubation matrix and map awards** | `src/game/sim.ts` | `INCUBATOR` (`base` 1, `max` 3, `costs` 16/34), `slotCapacity`, `slotCost`, `expandIncubator`, `benchCulture` / `focusCulture`, and the `cultures` array on `GameState`. Awards read `BUBBLE` (`lifeDays` 2, `touchLifeDays` 3) through `bubbleLife`; the `st.live` split keeps the calibrated sweeps on the one-day clock. |
+| | `src/components/SidePanel.tsx`, `src/components/GenomeLattice.tsx` | The `INCUBATION SLOTS X / Y` row with the dish chips, the bench lens and the `+ DISH` button; the per-cell culture ring and the dossier's slot state. |
+| | `DnaMark` in `src/components/MapView.tsx`, `.map-bubble` in `src/styles.css` | The award badge: a two-strand helix plus `+N` in one pill, and the 44 px target under a coarse pointer. |
+| **First-run briefing and mobile hints** | `src/game/tutorial.ts`, `src/components/TutorialCard.tsx` | `TUTORIAL_STEPS` (four steps of copy), the `pandemic.briefing.v1` flag that makes it once per browser, and the card itself. Add a step here and the card numbers itself. |
+| | `src/components/RotateHint.tsx`, `src/styles.css` (`max-width: 639px` portrait block) | The portrait rotate line, its `pandemic.rotate.v1` dismissal, and the media query that decides where it can appear at all. |
 | **Country/region data and MapLibre map styling** | `src/game/regions.ts` | The playable regions: population, climate, humidity, wealth, density, air and sea travel. `REGION_BY_ID` and the ISO member codes map them onto country shapes. |
 | | `src/game/map.ts`, `src/components/MapView.tsx` | TopoJSON → region outlines, camera framing and zoom floors, travel arcs, and the MapLibre style layers, colours and label rules. |
 | **HUD components and mobile layout** | `src/components/TopBar.tsx`, `src/components/SidePanel.tsx`, `src/components/TheatreChrome.tsx` | The readouts, the sidebar and the classic/theatre chrome. |
