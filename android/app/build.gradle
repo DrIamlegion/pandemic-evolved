@@ -7,17 +7,26 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The tag names the build: `.github/workflows/android-apk.yml` exports both numbers before Gradle
+// runs, so the APK's manifest reports the release the player downloaded. A local `assembleDebug`
+// keeps the fallback, which only has to be a valid pair.
+//
+// Both are read into locals first: `versionCode (x) as Integer` casts the *return* of the
+// `versionCode(...)` setter — which is null — and fails the configuration with "Value is null".
+def appVersionCode = System.getenv("APP_VERSION_CODE")?.trim()
+// Resolved before the block: `versionCode a ? b : c` reads as `versionCode(a) ? b : c` in Groovy, so
+// the ternary has to be settled outside the setter call.
+def appVersionCodeNum = appVersionCode ? appVersionCode.toInteger() : 1
+def appVersionName = System.getenv("APP_VERSION")?.trim() ?: "0.0.0"
+
 android {
     namespace = "io.github.driamlegion.pandemic_evolved"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "io.github.driamlegion.pandemic_evolved"
         minSdkVersion rootProject.ext.minSdkVersion
-        // The tag names the build: `.github/workflows/android-apk.yml` exports both numbers before
-        // Gradle runs, so the APK's own manifest reports the release the player downloaded. A local
-        // `assembleDebug` keeps the fallback, which only has to be a valid pair.
-        versionCode (System.getenv("APP_VERSION_CODE") ?: "1") as Integer
-        versionName (System.getenv("APP_VERSION") ?: "0.0.0")
+        versionCode appVersionCodeNum
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
