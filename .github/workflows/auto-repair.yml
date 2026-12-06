@@ -86,19 +86,26 @@ jobs:
           # The Gemini default is Flash because the Pro models sit behind a paid tier: a free key
           # answers `Rate limit exceeded … limit: 0 input tokens per minute on Free Tier` for
           # `gemini-pro-latest`. A paid key should pin `AUTO_REPAIR_MODEL=google/gemini-pro-latest`.
+          # A list, not a guess. Registry ids drift — `gemini-pro-latest` resolved but sat behind a
+          # paid tier, `gemini-2.5-flash` was not in this CLI's registry at all — so the smoke test
+          # walks the candidates below and the first model that answers is the one the agent uses.
           if [ -n "${GEMINI_API_KEY:-}" ]; then
-            provider=gemini; model="google/gemini-2.5-flash"
+            provider=gemini
+            candidates="google/gemini-flash-latest google/gemini-3.5-flash google/gemini-3-flash-preview google/gemini-2.5-flash"
           elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-            provider=anthropic; model="anthropic/claude-sonnet-5-5"
+            provider=anthropic
+            candidates="anthropic/claude-sonnet-5-5 anthropic/claude-sonnet-5"
           elif [ -n "${OPENAI_API_KEY:-}" ]; then
-            provider=openai; model="openai/gpt-6.2-sol"
+            provider=openai
+            candidates="openai/gpt-6.2-sol openai/gpt-5.6"
           else
-            provider=none; model=""
+            provider=none
+            candidates=""
           fi
-          if [ -n "${MODEL_OVERRIDE:-}" ]; then model="$MODEL_OVERRIDE"; fi
+          if [ -n "${MODEL_OVERRIDE:-}" ]; then candidates="$MODEL_OVERRIDE"; fi
           echo "provider=$provider" >> "$GITHUB_OUTPUT"
-          echo "model=$model" >> "$GITHUB_OUTPUT"
-          echo "auto-repair: provider=${provider} model=${model:-<none>}"
+          echo "candidates=$candidates" >> "$GITHUB_OUTPUT"
+          echo "auto-repair: provider=${provider} candidates=${candidates:-<none>}"
 
       # No key is not a failure: the loop is complete except for one secret and one assignment the
       # owner has to make. Say it once, where the issue already lives, and leave the build green.
@@ -141,18 +148,27 @@ jobs:
       # turns both into a clear stop in under a minute, and it proves the key works before an agent
       # is trusted with a branch.
       - name: Does the model answer?
+        id: smoke
         if: steps.provider.outputs.provider != 'none'
         # A smoke test that can hang is not a smoke test: it answers in seconds or it fails here.
-        timeout-minutes: 3
+        timeout-minutes: 4
         env:
-          MODEL: ${{ steps.provider.outputs.model }}
+          CANDIDATES: ${{ steps.provider.outputs.candidates }}
         run: |
           set -o pipefail
           export OPENCODE_CONFIG_CONTENT='{"share":"disabled"}'
           # The log is kept so the failure comment can quote the provider's own words — a quota
           # error and a wrong key read the same without it.
-          opencode run --standalone ${MODEL:+--model "$MODEL"} "Reply with exactly: OK" 2>&1 | tee smoke.log
-          echo "auto-repair: ${MODEL} answered"
+          for model in $CANDIDATES; do
+            echo "auto-repair: trying ${model}"
+            if opencode run --standalone --model "$model" "Reply with exactly: OK" 2>&1 | tee smoke.log; then
+              echo "model=$model" >> "$GITHUB_OUTPUT"
+              echo "auto-repair: ${model} answered"
+              exit 0
+            fi
+          done
+          echo "::error::no candidate model answered — see the log above"
+          exit 1
 
       # Every issue the fuzzer files carries a replay line — a simulation seed or a thrasher
       # profile. Without one there is nothing to reproduce, and an agent given a blank bug will
@@ -210,7 +226,7 @@ jobs:
         timeout-minutes: 25
         env:
           PROVIDER: ${{ steps.provider.outputs.provider }}
-          MODEL: ${{ steps.provider.outputs.model }}
+          MODEL: ${{ steps.smoke.outputs.model }}
         run: |
           set -euo pipefail
           branch="fix/auto-bug-${ISSUE}"
