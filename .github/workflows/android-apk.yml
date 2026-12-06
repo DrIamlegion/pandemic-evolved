@@ -65,7 +65,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      # No setup-android action: its `tools` package no longer exists in the SDK repository (cmdline
+      # tools 16 dropped it), and the ubuntu runner already ships the SDK with licenses accepted.
+      # Gradle downloads any platform or build-tools version this project asks for.
+      - name: Check the SDK the runner provides
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:?no Android SDK on this runner}"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
 
       - name: Build the release APK
         env:
