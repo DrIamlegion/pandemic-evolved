@@ -26,6 +26,56 @@ function DnaMark() {
     </svg>
   );
 }
+/**
+ * A field sample's mark: a capped vial. It is deliberately not the helix — a sample and an award
+ * both pay DNA, and two helix pills stacked under one country read as one award drawn twice.
+ */
+function SampleMark() {
+  return (
+    <svg className="sample-vial" viewBox="0 0 12 18" aria-hidden="true" focusable="false">
+      <path d="M4.2 1.5h3.6" />
+      <path d="M4.8 1.5v10.6a2.2 2.2 0 0 0 4.4 0V1.5" />
+      <path d="M4.8 9.4h4.4" />
+    </svg>
+  );
+}
+
+/**
+ * An award's contents: the helix and what it pays. Exported markup, so the suite can mount the exact
+ * pair the plate draws instead of a second copy written for the test.
+ */
+export function AwardBody({ amount }: { amount: number }) {
+  return (
+    <>
+      <DnaMark />
+      <b className="bubble-amount">{`+${amount}`}</b>
+    </>
+  );
+}
+
+/** A field sample's contents: its vial and its amount. No brackets, no `DNA` — see `SampleMark`. */
+export function SampleBody({ amount }: { amount: number }) {
+  return (
+    <>
+      <SampleMark />
+      <b className="bubble-amount">{`+${amount}`}</b>
+    </>
+  );
+}
+
+/**
+ * One action's ripple on the map. The run tells the plate what the player just did; the plate draws
+ * it and forgets it, so an echo is never state the simulation has to carry.
+ */
+export interface MapEcho {
+  id: number;
+  /** The country the order was aimed at; null for an order that spends on the whole world. */
+  regionId: string | null;
+  label: string;
+  detail: string;
+  tone: "cure" | "ops";
+}
+
 import { cameraTargetFor, focusZoomFor, mapHighlight } from "../mapFocus";
 import { tooltipLines } from "../tooltipLines";
 import { useReducedMotion } from "../useReducedMotion";
@@ -897,9 +947,11 @@ interface Props {
   origin?: string | null;
   mode: "setup" | "game";
   bubbles?: Bubble[];
-  /** Unharvested field samples, drawn as `[DNA +n]` markers under their region. */
+  /** Unharvested field samples, drawn as vial badges under their region. */
   fieldSamples?: FieldSample[];
   onSample?: (id: string) => void;
+  /** The last order the player gave, drawn once as a ripple and a readout. */
+  echo?: MapEcho | null;
   travel?: number;
   titan?: unknown;
   day?: number;
@@ -924,6 +976,7 @@ export function MapView({
   bubbles,
   fieldSamples,
   onSample,
+  echo,
   travel,
   day,
   cure,
@@ -1628,8 +1681,7 @@ export function MapView({
                   onMouseLeave={() => setHover((current) => (current === id ? null : current))}
                   onClick={() => onBubbleRef.current?.(bubble.id)}
                 >
-                  <DnaMark />
-                  <b className="bubble-amount">{`+${bubble.amount}`}</b>
+                  <AwardBody amount={bubble.amount} />
                 </button>
               )}
             </div>
@@ -1669,11 +1721,40 @@ export function MapView({
                 aria-label={`Collect ${bubble.amount} DNA`}
                 onClick={() => onBubbleRef.current?.(bubble.id)}
               >
-                <DnaMark />
-                <b className="bubble-amount">{`+${bubble.amount}`}</b>
+                <AwardBody amount={bubble.amount} />
               </button>
             );
           })}
+
+        {/* The action's echo: a ripple where the order landed, and — for an order that spends on the
+            whole world, like funding the labs — at the plate's centre, because no country owns it. */}
+        {echo &&
+          (() => {
+            const point = echo.regionId ? project(REGION_LONLAT[echo.regionId]) : null;
+            const x = point ? point.x : containerSize.width / 2;
+            const y = point ? point.y : containerSize.height / 2;
+            if (!x || !y) return null;
+            return (
+              <div
+                key={`echo-${echo.id}`}
+                className={`map-echo is-${echo.tone}`}
+                style={{ left: x, top: y }}
+                aria-hidden="true"
+              >
+                <span className="map-echo-ring" />
+                <span className="map-echo-ring is-late" />
+                <span className="map-echo-core" />
+              </div>
+            );
+          })()}
+
+        {echo && (
+          <div key={`echo-readout-${echo.id}`} className={`action-echo is-${echo.tone}`} role="status">
+            <span className="action-echo-tag">BSL-4 ACTION ECHO</span>
+            <b>{echo.label}</b>
+            {echo.detail && <span className="action-echo-detail">{echo.detail}</span>}
+          </div>
+        )}
 
         {/* Field samples: the clinical markers a player harvests. They sit one row below the region's
             own centroid so they never cover its name or its DNA bubble, in both layouts. */}
@@ -1697,7 +1778,7 @@ export function MapView({
               onMouseLeave={() => setHover((current) => (current === sample.iso ? null : current))}
               onClick={() => onSampleRef.current?.(sample.id)}
             >
-              {`[DNA +${sample.dna}]`}
+              <SampleBody amount={sample.dna} />
             </button>
           );
         })}

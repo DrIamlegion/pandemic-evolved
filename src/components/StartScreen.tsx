@@ -21,6 +21,7 @@ import {
 } from "../game/progress";
 import { BrandLogo } from "./BrandLogo";
 import { APP_VERSION, DISCORD_INVITE_URL } from "../config";
+import { UpdateBanner } from "./UpdateBanner";
 import { AudioToggle } from "./AudioToggle";
 import { MapView } from "./MapView";
 import { clearRun, loadCareer, loadRun, parseSeed } from "../game/storage";
@@ -619,6 +620,7 @@ export function StartScreen({
               <span className="start-version" title="Build">
                 {APP_VERSION}
               </span>
+              <UpdateBanner />
               <span className="mobile-beta" title="The touch HUD and full-screen PWA are in public beta">
                 MOBILE BETA
               </span>

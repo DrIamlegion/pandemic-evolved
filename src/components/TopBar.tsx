@@ -3,6 +3,7 @@ import { gameDate, fmtCount } from "../game/format";
 import type { GameState } from "../game/types";
 import { detectionRisk } from "../game/sim";
 import { DISCORD_INVITE_URL } from "../config";
+import { sitrep } from "../game/sitrep";
 import { AudioToggle } from "./AudioToggle";
 import { BrandLogo } from "./BrandLogo";
 import { DnaHelix } from "./DnaHelix";
@@ -48,6 +49,7 @@ export function TopBar({
   const risk = detectionRisk(totals.ever, st.stats.severity, difficulty.detection);
   const curePct = detected ? Math.min(100, st.cure) : Math.min(100, risk * 100);
   const cureText = detected ? `${st.cure.toFixed(1)}%` : `${Math.round(risk * 100)}%`;
+  const rep = sitrep(st, totals);
 
   return (
     <header className="hud">
@@ -134,8 +136,13 @@ export function TopBar({
           className="hud-stat hud-stat-currency"
           title={st.mode === "cure" ? "Millions available for the response" : "DNA strands available to evolve"}
         >
-          <span className="hud-label">{st.mode === "cure" ? "WORLD FUNDS" : "DNA"}</span>
-          <span className="hud-value hud-dna">
+          {/* The helix is the label. A `DNA` heading over a helix and its number names the resource
+              twice in a cell that has room for one; money keeps a heading because it has no glyph. */}
+          {st.mode === "cure" && <span className="hud-label">WORLD FUNDS</span>}
+          <span
+            className="hud-value hud-dna"
+            aria-label={st.mode === "cure" ? undefined : `${Math.floor(st.dna)} DNA strands`}
+          >
             {st.mode === "cure" ? (
               `$${Math.floor(st.budget)}m`
             ) : (
@@ -231,6 +238,14 @@ export function TopBar({
 
 
       </div>
+
+      {/* One line, both chairs: where it is worst and what to do next. It sits under the readouts
+          rather than in them, so the bar keeps one row of numbers and one row of direction. */}
+      <p className={`hud-sitrep is-${rep.chair}`} role="status" title={`${rep.line} — ${rep.objective}`}>
+        <span className="hud-sitrep-tag">SITREP</span>
+        <span className="hud-sitrep-line">{rep.line}</span>
+        <span className="hud-sitrep-next">{rep.objective}</span>
+      </p>
     </header>
   );
 }

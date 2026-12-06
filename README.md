@@ -1,9 +1,11 @@
-<h1 align="center">Pandemic: Evolved <sub>v1.4</sub></h1>
+<h1 align="center">Pandemic: Evolved <sub>v1.5</sub></h1>
 
 <p align="center"><strong>Evolve a pathogen, outrun the cure — the whole outbreak runs in your browser tab.</strong></p>
 
 <p align="center">
   <a href="https://driamlegion.github.io/pandemic-evolved/"><img alt="▶ Play Live in Browser" src="https://img.shields.io/badge/%E2%96%B6_Play_Live-in_Browser-e08244?style=for-the-badge&labelColor=101317"></a>
+  <a href="https://github.com/DrIamlegion/pandemic-evolved/releases/latest"><img alt="📱 Download the Android APK" src="https://img.shields.io/badge/%F0%9F%93%B1_Android-APK-4b96e6?style=for-the-badge&labelColor=101317"></a>
+  <a href="https://driamlegion.github.io/pandemic-evolved/"><img alt="⚡ Install as a full-screen PWA" src="https://img.shields.io/badge/%E2%9A%A1_Install-PWA_App-3b82f6?style=for-the-badge&labelColor=101317"></a>
   <a href="https://discord.gg/u98XR5qXaf"><img alt="💬 Join the Discord" src="https://img.shields.io/badge/%F0%9F%92%AC_Join_the-Discord-5865F2?style=for-the-badge&labelColor=101317"></a>
   <a href="https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml"><img alt="🐛 Report a Bug" src="https://img.shields.io/badge/%F0%9F%90%9B_Report-a_Bug-1e242c?style=for-the-badge&labelColor=101317"></a>
 </p>
@@ -17,6 +19,8 @@
 > **Mobile Touch HUD & Full-Screen PWA are in Public Beta.** As of v1.4 the phone shell — bottom sheet, thumb-sized controls, installable full-screen app — is playable but still moving. Portrait phones get a dismissible line recommending landscape, where the plate is widest; portrait itself plays the same run. Touch viewports show a `MOBILE BETA` badge next to the version on the start screen; anything that misfits is worth a [bug report](https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml).
 >
 > **Play it:** [GitHub Pages](https://driamlegion.github.io/pandemic-evolved/) · [itch.io](https://driamlegion.itch.io/pandemic-evolved) — the itch build is the same `dist/` packaged for an HTML5 embed.
+>
+> **On a phone:** install it as a [PWA](https://driamlegion.github.io/pandemic-evolved/) from the browser's *Add to Home Screen* — full-screen, offline after the first load — or [download the Android APK](https://github.com/DrIamlegion/pandemic-evolved/releases/latest). The APK is a Capacitor wrapper around the same `dist/`, rebuilt and signed on every `v*` tag.
 
 ## What's new in v1.4
 
@@ -33,6 +37,23 @@
   chips, briefing buttons and award targets all keep the 44 px floor.
 
 [v1.4.0 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.4.0)
+
+## What's new in v1.5
+
+- **A SitRep line in the instrument bar.** One sentence, both chairs: the worst region on the map and
+  the next order worth giving — bank the awards before detection, fund the labs before vaccinating,
+  close a border the alert has already priced.
+- **Before → after on every card.** Funding the labs reads `RESEARCH CAPACITY 45 → 55` and
+  `CURE PACE ×1.00 → ×1.18`; a covert order reads `CURE PROGRESS 43.1% → 33.1%`; a trait reads
+  `SEVERITY 12 → 15`. Both numbers come from the simulation that will apply them.
+- **The map answers back.** An order ripples where it landed — the plate's centre when it spends on
+  the whole world — and a `BSL-4 ACTION ECHO` strip names what just happened and what it moved.
+- **One DNA label, not two.** A field sample wears a vial and its amount; the bracketed `[DNA +3]`
+  callout is gone, so only the helix pill reads as an award.
+- **Android.** A Capacitor build is published as a signed `.apk` on every tag, and the start screen
+  says when a newer release exists.
+
+[v1.5.0 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.5.0)
 
 ## Take It & Make It Your Own (Open Base)
 
@@ -52,6 +73,9 @@ The parts that took the longest are the parts you are most free with. `src/game/
 | **Incubation matrix and map awards** | `src/game/sim.ts` | `INCUBATOR` (`base` 1, `max` 3, `costs` 16/34), `slotCapacity`, `slotCost`, `expandIncubator`, `benchCulture` / `focusCulture`, and the `cultures` array on `GameState`. Awards read `BUBBLE` (`lifeDays` 2, `touchLifeDays` 3) through `bubbleLife`; the `st.live` split keeps the calibrated sweeps on the one-day clock. |
 | | `src/components/SidePanel.tsx`, `src/components/GenomeLattice.tsx` | The `INCUBATION SLOTS X / Y` row with the dish chips, the bench lens and the `+ DISH` button; the per-cell culture ring and the dossier's slot state. |
 | | `DnaMark` in `src/components/MapView.tsx`, `.map-bubble` in `src/styles.css` | The award badge: a two-strand helix plus `+N` in one pill, and the 44 px target under a coarse pointer. |
+| **Directives, previews and map echoes** | `src/game/sitrep.ts`, `src/game/preview.ts`, `src/components/DeltaList.tsx` | The HUD's one-line directive for both chairs, and the before → after rows each card prints. `cureDeltas` / `operationDeltas` / `traitDeltas` compute the after-value with the same expression the order uses; `deltaSummary` is the one-line form the map echo shows. |
+| | `src/components/MapView.tsx` (`MapEcho`, `.map-echo` in `src/styles.css`) | The ripple an order leaves on the plate and the `BSL-4 ACTION ECHO` readout; `App.tsx` sets the echo after a successful `runCure` / `runOperation` and clears it on a timer. |
+| **Android build** | `capacitor.config.ts`, `android/`, `.github/workflows/android-apk.yml` | The Capacitor wrapper (`webDir: dist`, https scheme), the Gradle project, and the tag-triggered workflow that builds, signs (debug keystore), renames to `pandemic-evolved-vX.Y.Z.apk` and attaches it to the release. |
 | **First-run briefing and mobile hints** | `src/game/tutorial.ts`, `src/components/TutorialCard.tsx` | `TUTORIAL_STEPS` (four steps of copy), the `pandemic.briefing.v1` flag that makes it once per browser, and the card itself. Add a step here and the card numbers itself. |
 | | `src/components/RotateHint.tsx`, `src/styles.css` (`max-width: 639px` portrait block) | The portrait rotate line, its `pandemic.rotate.v1` dismissal, and the media query that decides where it can appear at all. |
 | **Country/region data and MapLibre map styling** | `src/game/regions.ts` | The playable regions: population, climate, humidity, wealth, density, air and sea travel. `REGION_BY_ID` and the ISO member codes map them onto country shapes. |
@@ -74,7 +98,7 @@ No backend, no database, no API key and no account. Rename it in `index.html` an
 - **Two chairs, one outbreak** — play the strain (evolve, spread across 34 regions, outrun the cure) or play the world (fund labs, roll out doses, close borders). The other side is simulated, not scripted, and a strain win and a cure win are two different games on the same seed.
 - **A strain dossier, not a shopping list** — DNA is earned and every trait you own raises the price of the next. Traits are *grown* in 3–7 days, one dish at a time, and only grown traits form the eight **genetic synergies** that pay on top of both parents' own lines.
 - **Every run is a link** — one seed and a day counter decide the whole run, so a shared URL replays exactly: the same outbreak for a head-to-head race, for a bug report, or for the balance sweep that measured the same game.
-- **Zero downloads, zero accounts** — React 19, TypeScript and Vite in a single tab, no backend, no install, no sign-up. Nothing is sent anywhere while you play.
+- **Zero downloads, zero accounts** — React 19, TypeScript and Vite in a single tab, no backend, no install, no sign-up. Nothing is sent anywhere while you play; the start screen's only request is one unauthenticated check of the latest GitHub release, and a browser that blocks it loses nothing but a one-line badge.
 
 ## Try a featured seed
 

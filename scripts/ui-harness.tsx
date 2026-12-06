@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SidePanel } from "../src/components/SidePanel";
 import type { RailSection } from "../src/components/SidePanel";
 import { StartScreen, beginConfig } from "../src/components/StartScreen";
-import { MapView } from "../src/components/MapView";
+import { AwardBody, MapView, SampleBody } from "../src/components/MapView";
 import { defaultManifesto } from "../src/game/manifesto";
 import { TheatreChrome } from "../src/components/TheatreChrome";
 import { BugReportModal } from "../src/components/BugReportModal";
@@ -195,6 +195,22 @@ export * as bugReport from "../src/bugReport";
  * the precedence; this holds the wiring between the rule and what the DOM rings, which is the only
  * part a player's eye can check without a browser.
  */
+/**
+ * The two markers the plate draws on a country, mounted as the plate mounts them. Both pay DNA, so
+ * the suite can hold the rule that only the award wears the helix — two helix pills under one
+ * country read as one award drawn twice, which is the bug this renders for.
+ */
+export function renderAwardMarkup(): string {
+  return renderToStaticMarkup(
+    createElement(
+      "div",
+      { className: "award-sample" },
+      createElement("div", { className: "map-bubble" }, createElement(AwardBody, { amount: 3 })),
+      createElement("div", { className: "map-sample" }, createElement(SampleBody, { amount: 4 })),
+    ),
+  );
+}
+
 export function renderSetupPlate(preview: string | null): string {
   return renderToStaticMarkup(
     createElement(MapView, { states: null, selected: null, mode: "setup", preview, onSelect: noop }),

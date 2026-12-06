@@ -9,7 +9,7 @@
  * `CACHE` carries the app's version: bump it with a release and `activate` drops every older
  * cache, so a phone cannot keep serving v1.2's files under v1.3's page.
  */
-const CACHE = "pandemic-evolved-v1.4.0";
+const CACHE = "pandemic-evolved-v1.5.0";
 const SHELL = ["", "manifest.webmanifest", "favicon.svg", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 // Every file the shell names lives under the app's scope: the same `dist/` is served from a

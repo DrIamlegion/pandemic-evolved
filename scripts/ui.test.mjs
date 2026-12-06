@@ -448,7 +448,7 @@ test("the environment rule names the platform, the launch mode and the orientati
   assert.equal(phone.displayLabel, "Standalone PWA");
   assert.equal(phone.orientation, "Portrait");
   assert.equal(phone.badge, "DETECTED: MOBILE / PWA");
-  assert.equal(phone.stamp, "v1.4 | Mobile / Touch | Standalone PWA | 420×912 Portrait");
+  assert.equal(phone.stamp, "v1.5 | Mobile / Touch | Standalone PWA | 420×912 Portrait");
 
   const desktop = detectEnvironment(ENV_DESKTOP);
   assert.equal(desktop.platform, "desktop");
@@ -562,7 +562,7 @@ test("the GitHub link picks the template for the detected platform", () => {
   );
   assert.equal(desktop.searchParams.get("template"), "desktop-bug.yml");
   assert.equal(desktop.searchParams.get("title"), "[Desktop]: Visual / Map: Rail jumps");
-  assert.ok(desktop.searchParams.get("body").includes("- App: Pandemic: Evolved v1.4"));
+  assert.ok(desktop.searchParams.get("body").includes("- App: Pandemic: Evolved v1.5"));
 
   const mobile = make(detectEnvironment(ENV_MOBILE_PWA));
   assert.equal(mobile.searchParams.get("template"), "mobile-bug.yml");
@@ -606,7 +606,7 @@ test("the after-action post closes on a playable challenge link", () => {
     runUrl,
     synergies: ["Clotting + Necrosis", "Airborne + Waterborne"],
   });
-  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.4**"));
+  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.5**"));
   assert.ok(text.includes("- Outcome: OUTBREAK COMPLETE"));
   assert.ok(text.includes("- Chair: Bacteria · Normal"), "the pathogen and the difficulty");
   assert.ok(text.includes(`- Origin: United States · ended day ${st.day}`));
@@ -650,6 +650,21 @@ test("the report card has no run on the setup screen, and says so", () => {
   const html = ui.renderBugReport(null);
   assert.ok(html.includes("Mode: none — setup screen"));
   assert.ok(!html.includes("seed undefined"));
+});
+
+test("an award wears the helix and a field sample wears a vial, never `[DNA +n]`", () => {
+  const html = ui.renderAwardMarkup();
+  // The regression: the plate once drew a bubble and, one row under it, a bracketed `[DNA +3]` for
+  // the field sample — two DNA callouts for two different awards, read as one award twice.
+  assert.ok(!html.includes("[DNA"), "no bracketed DNA label is left on a marker");
+  assert.ok(!/DNA\s?\+/.test(html), "and no DNA callout survives beside an amount");
+  assert.equal((html.match(/class="bubble-helix"/g) ?? []).length, 1, "one award, one helix mark");
+  assert.equal((html.match(/class="sample-vial"/g) ?? []).length, 1, "the sample has its own glyph");
+  assert.ok(html.includes(">+3<") && html.includes(">+4<"), "both still print what they pay");
+  // The marker bodies are the only place the plate writes that text, so the file itself is held too:
+  // a sample re-declared inline with a bracket would otherwise slip past the component render.
+  const source = readFileSync(new URL("../src/components/MapView.tsx", import.meta.url), "utf8");
+  assert.ok(!source.includes("[DNA"), "no bracketed DNA label in the plate's own source");
 });
 
 test("Escape closes the report card, and nothing else does", () => {

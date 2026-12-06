@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { MapView } from "./components/MapView";
+import type { MapEcho } from "./components/MapView";
 import { SidePanel, type LabSelection } from "./components/SidePanel";
 import { StartScreen } from "./components/StartScreen";
 import { TheatreChrome } from "./components/TheatreChrome";
@@ -64,6 +65,17 @@ import {
 } from "./audio/soundscape";
 import type { InfiltrationChallenge } from "./game/institutions";
 import type { CureActionId } from "./game/cure";
+import {
+  cureDeltas,
+  cureEchoLabel,
+  deltaSummary,
+  operationDeltas,
+  operationEchoLabel,
+} from "./game/preview";
+
+/** How long an order's echo stays on the plate. Long enough to read one line, short enough that it
+ *  never sits over the next decision. */
+const ECHO_MS = 3600;
 
 /**
  * A thumb needs a longer bubble than a pointer, and the bubble clock is a day count rather than a
@@ -119,6 +131,11 @@ export default function App() {
   const [briefing, setBriefing] = useState<number | null>(null);
   // A fixture is a link under review, not the player's run: it is never written over their save.
   const fixtureRef = useRef(false);
+  // The last order, for the map's ripple and its BSL-4 readout. It is view state, not run state: the
+  // simulation already applied the order, and the echo is only the plate saying it saw.
+  const [echo, setEcho] = useState<MapEcho | null>(null);
+  const echoSeq = useRef(0);
+  const echoTimer = useRef<number | null>(null);
 
   // The door has to be read before the page changes: once the world unmounts, its
   // button is gone and focus has already fallen back to <body>.
@@ -515,6 +532,24 @@ export default function App() {
     return result.headline;
   };
 
+  /**
+   * Say what just landed, on the plate and in the readout, then forget it. The timer is cleared on
+   * the next order so two echoes never stack, and on unmount so a closed tab holds no callback.
+   */
+  const emitEcho = (tone: MapEcho["tone"], regionId: string | null, label: string, detail: string) => {
+    echoSeq.current += 1;
+    setEcho({ id: echoSeq.current, regionId, label, detail, tone });
+    if (echoTimer.current !== null) window.clearTimeout(echoTimer.current);
+    echoTimer.current = window.setTimeout(() => setEcho(null), ECHO_MS);
+  };
+
+  useEffect(
+    () => () => {
+      if (echoTimer.current !== null) window.clearTimeout(echoTimer.current);
+    },
+    [],
+  );
+
   // An order against a body opens the terminal; the wave and the rollout are aimed at the world and
   // stay one click, because there is no institution to get past.
   const handleOperation = (id: OperId, region: string | null) => {
@@ -527,7 +562,11 @@ export default function App() {
       setCovert({ op: id, region, challenge: infiltrationChallenge(game, target, id) });
       return;
     }
-    if (runOperation(game, id, region) === null) bump();
+    const lines = operationDeltas(game, id, region);
+    if (runOperation(game, id, region) === null) {
+      bump();
+      emitEcho("ops", region, operationEchoLabel(id), deltaSummary(lines));
+    }
   };
 
   // Focus goes back to the order that opened the terminal. That button is on cooldown as soon as the
@@ -549,7 +588,13 @@ export default function App() {
 
   const handleCure = (id: CureActionId, region: string | null) => {
     const game = gameRef.current;
-    if (game && runCure(game, id, region) === null) bump();
+    if (!game) return;
+    const lines = cureDeltas(game, id, region);
+    if (runCure(game, id, region) === null) {
+      bump();
+      // Funding the labs spends on the world, so it echoes at the plate's centre: no country owns it.
+      emitEcho("cure", id === "lab" ? null : region, cureEchoLabel(id), deltaSummary(lines));
+    }
   };
 
   const handleBubble = (id: number) => {
@@ -661,6 +706,7 @@ export default function App() {
       mode="game"
       bubbles={st.bubbles}
       fieldSamples={st.fieldSamples}
+      echo={echo}
       travel={travelFactor(summary.dead / TOTAL_POP)}
       titan={st.titan}
       day={st.day}
@@ -815,10 +861,12 @@ export default function App() {
             onCommit={(answer) => {
               const game = gameRef.current;
               if (!game) return false;
+              const lines = operationDeltas(game, covert.op, covert.region);
               const result = runInfiltration(game, covert.op, covert.region, covert.challenge, answer);
               if (result.ran) {
                 if (!result.clean) playAlertPulse();
                 bump();
+                emitEcho("ops", covert.region, operationEchoLabel(covert.op), deltaSummary(lines));
               }
               return result.clean;
             }}
@@ -946,10 +994,12 @@ export default function App() {
           onCommit={(answer) => {
             const game = gameRef.current;
             if (!game) return false;
+            const lines = operationDeltas(game, covert.op, covert.region);
             const result = runInfiltration(game, covert.op, covert.region, covert.challenge, answer);
             if (result.ran) {
               if (!result.clean) playAlertPulse();
               bump();
+              emitEcho("ops", covert.region, operationEchoLabel(covert.op), deltaSummary(lines));
             }
             return result.clean;
           }}

@@ -28,6 +28,8 @@ import {
 import { activeSynergies, synergyOf } from "../game/evolution";
 import type { EvolutionNode, GameState } from "../game/types";
 import { BioScan25D, projectedImpact } from "./BioScan25D";
+import { DeltaList } from "./DeltaList";
+import { traitDeltas } from "../game/preview";
 
 interface Props {
   st: GameState;
@@ -308,6 +310,10 @@ export function TraitDossier({
           ))}
         </div>
       )}
+
+      {/* The dials above say what the trait adds; these rows say what the body goes from and to, so a
+          purchase is read as a move on the run rather than a number on a card. */}
+      {!owned && <DeltaList lines={traitDeltas(st, node)} title="AFTER EVOLUTION" />}
 
       <div className="dossier-req">
         <span>PREREQUISITES:</span>

@@ -42,6 +42,8 @@ import {
 import { CURE_ACTIONS, CURE_ORDER, cureBlocked } from "../game/cure";
 import type { CureActionId } from "../game/cure";
 import { CURE_COPY, money } from "./cureCopy";
+import { DeltaList } from "./DeltaList";
+import { cureDeltas, operationDeltas } from "../game/preview";
 import { playUiClick } from "../audio/soundscape";
 import { BioScan25D } from "./BioScan25D";
 import { DnaHelix } from "./DnaHelix";
@@ -615,6 +617,7 @@ export function SidePanel({
                 </div>
                 <span className="opc-badge">{badge}</span>
                 <p className="opc-desc">{def.desc}</p>
+                <DeltaList lines={cureDeltas(st, id, pickedRegion ?? null)} />
                 {def.needsRegion && (
                   <div className="opc-targetline">
                     TARGET: {regionDef ? regionDef.name.toUpperCase() : "PICK A COUNTRY FIRST"}
@@ -663,6 +666,7 @@ export function SidePanel({
                 </div>
                 <span className="opc-badge">{OP_EFFECT[id]}</span>
                 <p className="opc-desc">{def.desc}</p>
+                <DeltaList lines={operationDeltas(st, id, pickedRegion ?? null)} title="EFFECT" />
                 {def.target && stance && (
                   // The body behind the operation, and what hitting it again would cost: the alert
                   // is the same number the status room draws, so the two rooms cannot disagree.
