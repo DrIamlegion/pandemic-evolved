@@ -1,0 +1,282 @@
+import { APP_VERSION, AUTO_BUG_LABEL, GITHUB_ISSUES_URL } from "../config";
+import type { GameState } from "./types";
+
+/**
+ * The tab's crash net.
+ *
+ * A static build has no server to catch a stack trace, so the only two things that can happen to a
+ * crash are a console line the player never reads and a GitHub issue nobody files. This module is
+ * the third: `error` and `unhandledrejection` are caught once, packaged with what the run can prove
+ * — the app's version, the chair, the day and the seed — and offered as a one-click issue whose
+ * title and body are already written. When the owner has set a Sentry DSN the same record is
+ * forwarded there too; with no DSN nothing leaves the tab but the click the player makes.
+ *
+ * Nothing here reads the run itself: the caller passes a reader, so a crash on the setup screen and
+ * a crash on day 400 both describe what was actually open. The record carries a *summary* of the
+ * browser, never the raw user agent or the page URL, which is the same privacy line
+ * `bugReport.ts` draws for a typed report.
+ *
+ * A crash is view state, not run state: the record is stamped with the wall clock because a reader
+ * needs to know *when* it happened, and the simulation never sees it.
+ */
+
+export type CrashKind = "error" | "rejection";
+
+/** The run the crash interrupted. Null on the setup screen, where there is no run to describe. */
+export interface CrashRun {
+  chair: "pathogen" | "cure";
+  day: number;
+  seed: number;
+}
+
+export interface CrashRecord {
+  /** The thrown value as one readable line. */
+  message: string;
+  /** The message with its numbers removed: two crashes of the same bug share it. */
+  signature: string;
+  stack: string | null;
+  kind: CrashKind;
+  /** ISO stamp; diagnostics only, never gameplay. */
+  at: string;
+  /** "Chrome 141 on Windows" — the summary, not the user agent. */
+  browser: string;
+  run: CrashRun | null;
+}
+
+const MESSAGE_LIMIT = 240;
+const SIGNATURE_LIMIT = 120;
+const STACK_LIMIT = 4000;
+/** A crash loop can throw in every frame: five forwards is a report, fifty is an attack. */
+const SENTRY_LIMIT = 5;
+
+function firstLine(text: string): string {
+  const line = text.split("\n", 1)[0]?.trim() ?? "";
+  return line.length > MESSAGE_LIMIT ? `${line.slice(0, MESSAGE_LIMIT - 1)}…` : line;
+}
+
+/** What was thrown, as one line: an `Error`, a string, or whatever a promise rejected with. */
+export function crashMessage(value: unknown): string {
+  if (value instanceof Error) return firstLine(value.message) || value.name || "an unnamed error";
+  if (typeof value === "string") return firstLine(value) || "an empty rejection";
+  if (value && typeof value === "object") {
+    const message = (value as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return firstLine(message);
+    try {
+      return firstLine(JSON.stringify(value));
+    } catch {
+      return "an unprintable rejection";
+    }
+  }
+  if (value === undefined || value === null) return "an empty rejection";
+  return firstLine(String(value));
+}
+
+/** The stack, when the thrown value kept one. A rejection with a string reason has none. */
+export function crashStack(value: unknown): string | null {
+  const stack = value instanceof Error ? value.stack : (value as { stack?: unknown } | null)?.stack;
+  if (typeof stack !== "string" || !stack.trim()) return null;
+  return stack.length > STACK_LIMIT ? `${stack.slice(0, STACK_LIMIT)}\n…` : stack;
+}
+
+/**
+ * The dedupe key. Two crashes of one bug differ only in their numbers — a day, a count, a build
+ * hash — so stripping them is what lets a second report of the same crash be recognised as one.
+ */
+export function crashSignature(message: string): string {
+  const flat = message
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\b[0-9a-f]{8,}\b/g, "#")
+    .replace(/\d+/g, "#")
+    .replace(/#{2,}/g, "#")
+    .trim();
+  return flat.slice(0, SIGNATURE_LIMIT).trim();
+}
+
+/** The run as a crash report states it: the chair, the day and the seed, and nothing else. */
+export function runFacts(st: GameState | null): CrashRun | null {
+  if (!st) return null;
+  return { chair: st.mode === "cure" ? "cure" : "pathogen", day: st.day, seed: st.seed };
+}
+
+/** The report's diagnostic block, one line per fact, already ordered for reading. */
+export function crashDiagnostics(record: CrashRecord): string[] {
+  const lines = [
+    `App: Pandemic: Evolved ${APP_VERSION}`,
+    `Crash: ${record.kind === "rejection" ? "unhandled promise" : "uncaught error"} at ${record.at}`,
+    `Browser: ${record.browser}`,
+  ];
+  if (record.run) {
+    lines.push(
+      `Run: day ${record.run.day} · seed ${record.run.seed}`,
+      `Chair: ${record.run.chair === "cure" ? "world response (cure)" : "pathogen"}`,
+    );
+  } else {
+    lines.push("Run: none — setup screen");
+  }
+  return lines;
+}
+
+/**
+ * The one click: an ordinary link to the repository's new-issue form with the crash, the run and the
+ * signature marker already in it. Nothing is posted from the tab, so a static build needs no token.
+ */
+export function crashIssueUrl(record: CrashRecord): string {
+  const title = `[Crash] ${APP_VERSION} · ${record.message}`.slice(0, 200);
+  const body = [
+    `**Crash on Pandemic: Evolved ${APP_VERSION}**`,
+    "",
+    "```",
+    record.stack ?? record.message,
+    "```",
+    "",
+    "**DIAGNOSTICS**",
+    ...crashDiagnostics(record).map((line) => `- ${line}`),
+    "",
+    `<!-- crash-signature: ${record.signature} -->`,
+  ].join("\n");
+  // The label puts a player's crash in the same queue the nightly fuzzer files into; GitHub ignores
+  // it for someone who cannot label, which costs the reader nothing.
+  return (
+    `${GITHUB_ISSUES_URL}?labels=${encodeURIComponent(AUTO_BUG_LABEL)}` +
+    `&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
+  );
+}
+
+// ---- the session's own record ----------------------------------------------------------------
+
+/** The newest crash the tab caught, or null once it has been dismissed. */
+let current: CrashRecord | null = null;
+const listeners = new Set<(record: CrashRecord | null) => void>();
+
+function announce(record: CrashRecord | null) {
+  current = record;
+  for (const listener of listeners) listener(record);
+}
+
+/** The card's source of truth, read on mount. */
+export function lastCrash(): CrashRecord | null {
+  return current;
+}
+
+/** The banner's dismiss: the record is dropped, the listeners hear about it. */
+export function dismissCrash() {
+  if (!current) return;
+  announce(null);
+}
+
+export function subscribeToCrashes(listener: (record: CrashRecord | null) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+// ---- the listeners ---------------------------------------------------------------------------
+
+interface SentryTarget {
+  key: string;
+  url: string;
+}
+
+/** `https://<key>@<host>/<project>` → the legacy store endpoint, which needs no SDK. */
+function sentryTarget(dsn: string): SentryTarget | null {
+  const match = /^https?:\/\/([^@]+)@([^/]+)\/(\d+)\/?$/.exec(dsn.trim());
+  if (!match) return null;
+  return { key: match[1], url: `https://${match[2]}/api/${match[3]}/store/` };
+}
+
+async function forwardToSentry(dsn: string, record: CrashRecord): Promise<void> {
+  const target = sentryTarget(dsn);
+  if (!target || typeof fetch !== "function") return;
+  const eventId =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().replace(/-/g, "")
+      : String(Date.now());
+  await fetch(target.url, {
+    method: "POST",
+    mode: "cors",
+    keepalive: true,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${target.key}, sentry_client=pandemic-evolved/${APP_VERSION}`,
+    },
+    body: JSON.stringify({
+      event_id: eventId,
+      timestamp: record.at,
+      platform: "javascript",
+      level: "error",
+      release: APP_VERSION,
+      message: record.message,
+      tags: {
+        signature: record.signature,
+        chair: record.run?.chair ?? "none",
+        browser: record.browser,
+      },
+      extra: { day: record.run?.day ?? null, seed: record.run?.seed ?? null, stack: record.stack },
+    }),
+  });
+}
+
+export interface CrashReporterOptions {
+  /** "Chrome 141 on Windows", from `browserSummary`; the reporter never reads the user agent itself. */
+  browser?: string;
+  /** Overrides `VITE_SENTRY_DSN`, which is the build-time secret the deploy workflow passes in. */
+  sentryDsn?: string;
+}
+
+/**
+ * Install the tab's two listeners. Returns the uninstall, so a remount cannot double-report.
+ *
+ * `read` is called at the moment of the crash, not at install: the run that broke is the run the
+ * record describes, even if the crash lands in a frame the last render never reached.
+ */
+export function installCrashReporter(
+  read: () => GameState | null,
+  options: CrashReporterOptions = {},
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const env = (import.meta as unknown as { env?: { VITE_SENTRY_DSN?: string } }).env;
+  const dsn = (options.sentryDsn ?? env?.VITE_SENTRY_DSN ?? "").trim();
+  const browser = options.browser ?? "an unknown runtime";
+  let forwarded = 0;
+
+  const report = (kind: CrashKind, value: unknown, fallbackStack: string | null = null) => {
+    const message = crashMessage(value);
+    let run: CrashRun | null = null;
+    try {
+      run = runFacts(read());
+    } catch {
+      // A reader that itself throws is the one failure this module must survive: report the crash
+      // without a run rather than lose it inside the handler that was meant to keep it.
+      run = null;
+    }
+    const record: CrashRecord = {
+      message,
+      signature: crashSignature(message),
+      stack: crashStack(value) ?? fallbackStack,
+      kind,
+      at: new Date().toISOString(),
+      browser,
+      run,
+    };
+    announce(record);
+    if (dsn && forwarded < SENTRY_LIMIT) {
+      forwarded += 1;
+      void forwardToSentry(dsn, record).catch(() => {});
+    }
+  };
+
+  const onError = (event: ErrorEvent) => {
+    const value = event.error ?? event.message ?? "an error without a message";
+    report("error", value, event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null);
+  };
+  const onRejection = (event: PromiseRejectionEvent) => report("rejection", event.reason);
+
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onRejection);
+  };
+}

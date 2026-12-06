@@ -1,0 +1,92 @@
+name: Nightly chaos fuzz
+
+# The simulation is a pure function of its seed, so a nightly sweep with a fixed range would replay
+# the same 520 runs forever and find nothing after the first night. Each night derives a base seed
+# from the calendar and the run number — a rerun the same evening gets a different range — and walks
+# 520 fresh storms with `npm run test:chaos`.
+#
+# A failure prints the one number that replays it. `scripts/chaos-report.mjs` turns that seed into an
+# `auto-bug` issue carrying the reproduction command and the failure output, and skips creation when
+# an open issue already holds the same signature, so a bug that survives a fix attempt costs one
+# issue rather than one per night.
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Seeded runs to play (default 520)"
+        required: false
+        default: "520"
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nightly-chaos
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # `test:chaos` is one command for two scripts, so the knobs reach the sim through the
+      # environment rather than through npm's trailing arguments (which would land on chaos-ui).
+      CHAOS_RUNS: ${{ inputs.runs || '520' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install the thrasher's browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Choose tonight's seed range
+        id: seeds
+        run: |
+          set -euo pipefail
+          # 7919 is prime, so consecutive nights land far apart in the 32-bit space the sim walks.
+          base=$(( ( $(date -u +%Y%m%d) * 7919 + GITHUB_RUN_NUMBER ) % 900000000 + 1000 ))
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "chaos: tonight's base seed is $base ($CHAOS_RUNS runs)"
+
+      - name: Chaos gate
+        id: chaos
+        continue-on-error: true
+        env:
+          CHAOS_SEED: ${{ steps.seeds.outputs.base }}
+        # `pipefail` is what makes the tee above it honest: without it the step would report `tee`'s
+        # exit code and a failed sweep would look green.
+        run: |
+          set -o pipefail
+          npm run test:chaos 2>&1 | tee chaos.log
+
+      - name: File the failures
+        if: steps.chaos.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SEED: ${{ steps.seeds.outputs.base }}
+        run: node scripts/chaos-report.mjs --log=chaos.log
+
+      - name: Fail after filing
+        if: steps.chaos.outcome == 'failure'
+        run: |
+          echo "::error::The chaos gate failed; the failing seeds are in the auto-bug issue(s) filed from chaos.log."
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaos-log
+          path: chaos.log
+          if-no-files-found: ignore

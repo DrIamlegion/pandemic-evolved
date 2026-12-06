@@ -1,0 +1,62 @@
+name: CI gate
+
+# Every pull request into `main` — a human's, a Copilot coding agent's, a fix bot's — runs the same
+# five gates the local `npm run check` does, so a green PR means the suite, the balance sweep, the
+# build and the phone audit all passed on that commit and not on the branch it was cut from.
+#
+# `pull_request` and not `pull_request_target`: the latter runs with the base repository's token and
+# secrets while checking out the fork's code, which would hand write access to an arbitrary commit.
+# A `pull_request` run gets a read-only token and no secrets, and the price — a fork's first PR needs
+# a maintainer's approval before Actions starts — is the right price.
+#
+# This workflow can only report; requiring it is a repository setting. Settings → Branches → main →
+# "Require status checks to pass before merging" → add `CI gate / gate`.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # `npm run build` also type-checks, but its failure reads as a bundler error. This step fails
+      # first and names the file.
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Suite
+        run: npm test
+
+      - name: Balance sweep
+        run: npm run balance
+
+      - name: Build
+        run: npm run build
+
+      # The phone audit measures the built `dist/` in both engines a phone runs, so both browsers
+      # have to exist on the runner before the audit starts.
+      - name: Install the audit's browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Phone audit
+        run: npm run test:mobile
