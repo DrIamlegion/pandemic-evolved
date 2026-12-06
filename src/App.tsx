@@ -94,7 +94,19 @@ function tuneBubbleLife(st: GameState) {
   st.bubbleLife = coarse ? BUBBLE.touchLifeDays : BUBBLE.lifeDays;
 }
 
+/**
+ * A dev-only switch for the recovery card: open `/?crash=render` and the first render throws, so the
+ * boundary can be watched catching a real exception in a real browser instead of being replayed by
+ * the suite. The `import.meta.env.DEV` guard is what keeps it out of `dist/`: a shipped build has no
+ * way to force a crash on a player.
+ */
+function forceDevCrash(search: string): void {
+  if (!import.meta.env.DEV || new URLSearchParams(search).get("crash") !== "render") return;
+  throw new Error("Forced render crash (?crash=render) — the error boundary should be on screen");
+}
+
 export default function App() {
+  forceDevCrash(window.location.search);
   const gameRef = useRef<GameState | null>(null);
   const [speed, setSpeed] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
