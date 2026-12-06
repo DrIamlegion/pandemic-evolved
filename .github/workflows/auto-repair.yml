@@ -1,0 +1,241 @@
+name: Auto repair
+
+# The middle leg of the loop that runs without a laptop open:
+#
+#   nightly-chaos.yml  →  `auto-bug` issue  →  this workflow  →  fix PR  →  ci-gate.yml  →  main
+#
+# An `auto-bug` label is the only entry point. The fuzzer files those issues itself
+# (`scripts/chaos-report.mjs`), and the crash card in the tab files them through the prefilled
+# `?labels=auto-bug` link, so a label on any other issue is a human's note, not a work order.
+#
+# Nothing here is trusted to be correct: the bot may only push a branch and open a pull request.
+# `main` requires the `gate` check, so a repair merges when — and only when — the type check, the
+# suite, the calibration sweep, the build and the phone audit pass on the bot's own commit.
+#
+# Three things in here are not obvious, and each one is a trap that was hit:
+#
+#   1. A pull request opened with `GITHUB_TOKEN` does not start `ci-gate.yml` — GitHub suppresses
+#      workflow runs caused by its own token to stop loops. A repair PR would therefore show no
+#      `gate` check at all and could never satisfy protection. The workflow dispatches the gate on
+#      the fix branch itself (`gh workflow run`, one of the two events that still work), which
+#      attaches the check to that commit. Add an `AUTO_REPAIR_TOKEN` secret (a fine-grained PAT
+#      with contents/pull-requests write, or a GitHub App token) and the push triggers the gate the
+#      ordinary way instead.
+#   2. Both `opened` and `labeled` fire when an issue is created with the label, so the same bug
+#      can start two runs; the per-issue `concurrency` group and the "is a fix already open?" guard
+#      are what make that one run and one pull request.
+#   3. With no model key configured the job still succeeds. It says so once on the issue and
+#      stops — a red X every night for an unset secret would train everyone to ignore the tab.
+
+on:
+  issues:
+    types: [labeled, opened]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+# Per issue, so two labels on two issues repair in parallel while a re-label of one issue replaces
+# its own run rather than stacking a second agent on the same branch.
+concurrency:
+  group: auto-repair-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  repair:
+    if: contains(github.event.issue.labels.*.name, 'auto-bug')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # A PAT is preferred only because a `GITHUB_TOKEN` push cannot start the gate; see note 1.
+      GH_TOKEN: ${{ secrets.AUTO_REPAIR_TOKEN || github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      TITLE: ${{ github.event.issue.title }}
+      # `vars.AUTO_REPAIR_MODEL` is the escape hatch for a model id that has moved on: set the
+      # repository variable and no file changes. Unset, each provider gets the default below.
+      MODEL_OVERRIDE: ${{ vars.AUTO_REPAIR_MODEL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - name: Is a fix already in flight?
+        id: in-flight
+        run: |
+          set -euo pipefail
+          # Read the open PRs rather than searching: search is index-lagged, and a duplicate
+          # repair costs a branch, a run and a reviewer's attention on a stale diff.
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 \
+            --json number,body,headRefName \
+            --jq '.[] | [(.body // ""), .headRefName] | join("\n")')
+          # `#12` must not match `#123`, so both ends of the number are fenced.
+          if printf '%s\n' "$existing" | grep -Eq "(^|[^0-9])#${ISSUE}([^0-9]|$)|fix/auto-bug-${ISSUE}([^0-9]|$)"; then
+            echo "open=true" >> "$GITHUB_OUTPUT"
+            echo "auto-repair: #${ISSUE} already has an open pull request — nothing to do"
+          else
+            echo "open=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Which model provider is configured?
+        id: provider
+        if: steps.in-flight.outputs.open == 'false'
+        run: |
+          set -euo pipefail
+          if [ -n "${GEMINI_API_KEY:-}" ]; then
+            provider=gemini; model="google/gemini-3-pro"
+          elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+            provider=anthropic; model="anthropic/claude-sonnet-5-5"
+          elif [ -n "${OPENAI_API_KEY:-}" ]; then
+            provider=openai; model="openai/gpt-6.1"
+          else
+            provider=none; model=""
+          fi
+          if [ -n "${MODEL_OVERRIDE:-}" ]; then model="$MODEL_OVERRIDE"; fi
+          echo "provider=$provider" >> "$GITHUB_OUTPUT"
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "auto-repair: provider=${provider} model=${model:-<none>}"
+
+      # No key is not a failure: the loop is complete except for one secret and one assignment the
+      # owner has to make. Say it once, where the issue already lives, and leave the build green.
+      - name: Ask for a key (or Copilot) and stop
+        if: steps.provider.outputs.provider == 'none'
+        run: |
+          set -euo pipefail
+          marker='<!-- auto-repair:needs-key -->'
+          if gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json comments \
+              --jq '.comments[].body' | grep -qF "$marker"; then
+            echo "auto-repair: the setup note is already on #${ISSUE}"
+            exit 0
+          fi
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file - <<BODY
+          <!-- auto-repair:needs-key -->
+          **No repair model is configured, so no fix was attempted.**
+
+          Add **one** of these under *Settings → Secrets and variables → Actions → New repository secret*, then re-apply the \`auto-bug\` label to start the bot:
+
+          - \`GEMINI_API_KEY\`
+          - \`ANTHROPIC_API_KEY\`
+          - \`OPENAI_API_KEY\`
+
+          To pick a specific model, add a repository **variable** \`AUTO_REPAIR_MODEL\` (\`provider/model\`, e.g. \`anthropic/claude-sonnet-5-5\`).
+
+          Or skip the bot entirely: assign **@copilot** to this issue and let the Copilot coding agent open the pull request.
+          BODY
+          echo "auto-repair: asked #${ISSUE} for a model key"
+
+      - uses: actions/checkout@v4
+        if: steps.provider.outputs.provider != 'none'
+        with:
+          ref: main
+          # The agent commits and pushes from here, so it needs a normal clone rather than a
+          # detached one-commit checkout.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        if: steps.provider.outputs.provider != 'none'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        if: steps.provider.outputs.provider != 'none'
+        run: npm ci
+
+      - name: Install the repair agent
+        if: steps.provider.outputs.provider != 'none'
+        run: npm install --global @opencode/cli
+
+      - name: Reproduce, fix, test and open the pull request
+        if: steps.provider.outputs.provider != 'none'
+        env:
+          PROVIDER: ${{ steps.provider.outputs.provider }}
+          MODEL: ${{ steps.provider.outputs.model }}
+        run: |
+          set -euo pipefail
+          branch="fix/auto-bug-${ISSUE}"
+          body=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')
+          # The issue carries the fuzzer's own replay line; hand the seed to the agent rather than
+          # making it parse prose for it.
+          seed=$(printf '%s' "$body" | grep -oE -- '--seed=[0-9]+' | head -1 | cut -d= -f2 || true)
+
+          git config user.name "pandemic-evolved repair bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          prompt=$(cat <<PROMPT
+          You are the automated repair agent for ${GITHUB_REPOSITORY}. The nightly fuzzer filed issue #${ISSUE}.
+
+          TITLE: ${TITLE}
+
+          BODY:
+          ${body}
+
+          Work in ${GITHUB_WORKSPACE}. Follow AGENTS.md. Do all four steps, in order:
+
+          1. Reproduce the failure before changing anything.${seed:+
+             The issue has a seed: run \`npm run chaos:sim -- --seed=${seed} --verbose\` and read the report.
+             If that seed is clean now, say so and stop instead of inventing a fix.}
+          2. Find the root cause and make the minimal fix. Do not tune simulation constants (balance is
+             frozen), do not reformat untouched code, and do not weaken or delete a test. Add a
+             regression test in scripts/ that fails before your fix and passes after it.
+          3. Verify all four pass: \`npx tsc -b\`, \`npm test\`, \`npm run balance\`, \`npm run build\`.
+             Fix your change until they do; never skip a step or relax a flag.
+          4. Then: \`git checkout -b ${branch}\`, commit the fix and the test with a message naming the
+             root cause, \`git push -u origin ${branch}\`, and \`gh pr create --base main --head ${branch}
+             --title "Fix #${ISSUE}: <what broke>" --body "<root cause, the fix, the test, and Closes #${ISSUE} on its own line>"\`.
+
+          Keep the pull request body short and concrete: what broke, why, and which test holds it.
+          PROMPT
+          )
+
+          # Sharing off and no directory escape: the agent works in this checkout or not at all.
+          export OPENCODE_CONFIG_CONTENT='{"share":"disabled","permission":{"external_directory":"deny","doom_loop":"deny"}}'
+          opencode run --standalone --auto ${MODEL:+--model "$MODEL"} "$prompt"
+
+      - name: Make sure the pull request exists — and that it gets a gate
+        id: pr
+        if: steps.provider.outputs.provider != 'none'
+        run: |
+          set -euo pipefail
+          branch="fix/auto-bug-${ISSUE}"
+          echo "found=false" >> "$GITHUB_OUTPUT"
+          if ! git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "::warning::the agent pushed no ${branch} branch"
+            exit 0
+          fi
+
+          number=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$branch" \
+            --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            # The agent had the same instructions, so this is the belt to its braces: a branch with
+            # a passing fix on it is worth a pull request even if the last step was skipped.
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+              --title "Fix #${ISSUE}: ${TITLE}" \
+              --body "Automated repair for #${ISSUE} by \`auto-repair.yml\`.
+
+          Closes #${ISSUE}"
+            number=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$branch" \
+              --json number --jq '.[0].number // empty')
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "auto-repair: pull request #${number} carries the fix for #${ISSUE}"
+
+          # Note 1 in the header: a `GITHUB_TOKEN` push starts nothing, so the gate has to be asked.
+          # With AUTO_REPAIR_TOKEN this is a harmless second run of the same checks.
+          if ! gh workflow run ci-gate.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"; then
+            echo "::warning::could not dispatch the gate on ${branch}; the PR stays unmergeable until it runs"
+          fi
+
+      - name: Say what happened when the repair failed
+        if: failure() && steps.provider.outputs.provider != 'none'
+        run: |
+          set -euo pipefail
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file - <<BODY
+          <!-- auto-repair:failure -->
+          **The automated repair did not finish.** No pull request was opened from this run.
+
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+          Assign **@copilot** to this issue to have the coding agent try it, or fix it by hand.
+          BODY
+          echo "auto-repair: reported the failure on #${ISSUE}"
