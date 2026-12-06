@@ -7,6 +7,7 @@ import { build } from "vite";
 import { DIFFICULTIES } from "../src/game/evolution.ts";
 import { REGIONS } from "../src/game/regions.ts";
 import { UNIQUE_ACTIONS } from "../src/game/unique.ts";
+import { APP_VERSION } from "../src/config.ts";
 
 /**
  * Render tests for the two screens the cure mode added or split: the rail (operations on the
@@ -448,7 +449,7 @@ test("the environment rule names the platform, the launch mode and the orientati
   assert.equal(phone.displayLabel, "Standalone PWA");
   assert.equal(phone.orientation, "Portrait");
   assert.equal(phone.badge, "DETECTED: MOBILE / PWA");
-  assert.equal(phone.stamp, "v1.5 | Mobile / Touch | Standalone PWA | 420×912 Portrait");
+  assert.equal(phone.stamp, `${APP_VERSION} | Mobile / Touch | Standalone PWA | 420×912 Portrait`);
 
   const desktop = detectEnvironment(ENV_DESKTOP);
   assert.equal(desktop.platform, "desktop");
@@ -562,7 +563,7 @@ test("the GitHub link picks the template for the detected platform", () => {
   );
   assert.equal(desktop.searchParams.get("template"), "desktop-bug.yml");
   assert.equal(desktop.searchParams.get("title"), "[Desktop]: Visual / Map: Rail jumps");
-  assert.ok(desktop.searchParams.get("body").includes("- App: Pandemic: Evolved v1.5"));
+  assert.ok(desktop.searchParams.get("body").includes(`- App: Pandemic: Evolved ${APP_VERSION}`));
 
   const mobile = make(detectEnvironment(ENV_MOBILE_PWA));
   assert.equal(mobile.searchParams.get("template"), "mobile-bug.yml");
@@ -606,7 +607,7 @@ test("the after-action post closes on a playable challenge link", () => {
     runUrl,
     synergies: ["Clotting + Necrosis", "Airborne + Waterborne"],
   });
-  assert.ok(text.startsWith("**AFTER-ACTION REPORT // PANDEMIC: EVOLVED v1.5**"));
+  assert.ok(text.startsWith(`**AFTER-ACTION REPORT // PANDEMIC: EVOLVED ${APP_VERSION}**`));
   assert.ok(text.includes("- Outcome: OUTBREAK COMPLETE"));
   assert.ok(text.includes("- Chair: Bacteria · Normal"), "the pathogen and the difficulty");
   assert.ok(text.includes(`- Origin: United States · ended day ${st.day}`));

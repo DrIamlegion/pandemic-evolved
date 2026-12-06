@@ -1,4 +1,4 @@
-<h1 align="center">Pandemic: Evolved <sub>v1.5</sub></h1>
+<h1 align="center">Pandemic: Evolved <sub>v1.5.1</sub></h1>
 
 <p align="center"><strong>Evolve a pathogen, outrun the cure — the whole outbreak runs in your browser tab.</strong></p>
 
@@ -55,6 +55,27 @@
 
 [v1.5.0 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.5.0)
 
+## What's new in v1.5.1
+
+- **One badge per country, and no award lost to a full plate.** Two awards in the same country used to
+  draw over each other; they now share one helix pill whose amount is their sum and whose tap banks
+  both. An award that arrives while the 18-wide plate is full is banked the day it overflows instead
+  of being dropped.
+- **A new run starts clean.** The Action Echo, the news desk's cursor and the live intel report belong
+  to the run that wrote them, so a restart, a resume or a replay cannot show the previous run's.
+- **Saves are hardened.** A v1.3 dish is repaired — price, clock, days left — instead of resuming as
+  `NaN`; counters added after that save default to zero; a corrupted purse or region is refused
+  instead of resumed with a free genome; and a save written before `live` resumes as a player's run,
+  with the longer award clock and field samples, rather than on the balance sweeps' one-day clock.
+- **The bench and the tree agree.** A trait cannot be devolved while a child is growing, the bench
+  cannot be widened or refunded after the run is decided, a trait already on the bench cannot be
+  bought outright, and a free mutation never picks a trait a dish is already growing.
+- **A chaos gate.** `npm run test:chaos` plays 520 seeded runs with double taps, mid-run saves, v1.3
+  payloads and resets, then thrashes the built app on a desktop window and a phone in both
+  orientations.
+
+[v1.5.1 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.5.1)
+
 ## Take It & Make It Your Own (Open Base)
 
 **Pandemic: Evolved is an open base, not a locked product.** Everything that makes the game run — the seeded simulation, the evolution trees, the cure-side economy, the MapLibre theatre, the procedural sound, the phone shell — lives in this repository under the MIT licence, and it is here to be forked, modded, reskinned, gutted or expanded into a game that has nothing to do with outbreaks. Clone it, change the numbers, rename the pathogen, keep the bones and ship it as your own. No permission needed, no conversation first, no credit line beyond the licence notice.
@@ -70,11 +91,12 @@ The parts that took the longest are the parts you are most free with. `src/game/
 | **Covert operations, cure pacing, balance constants** | `src/game/cure.ts` | The world's purse and prices in one object, `rolloutShare`, `CURE_WORLD`, `ERADICATION`, `BURNOUT`. |
 | | `src/game/ops.ts`, `src/game/institutions.ts` | The five covert orders, what they cost and what blocks them; the three institutions that run the cure and their alert/hardening rules. |
 | | `src/game/sim.ts` | `stepDay`, and the tuning objects it reads: `RESEARCH`, `TRANSMISSION`, `CARE`, `DNA_BONUS`, `WIN`, `SPEED_MS`. |
-| **Incubation matrix and map awards** | `src/game/sim.ts` | `INCUBATOR` (`base` 1, `max` 3, `costs` 16/34), `slotCapacity`, `slotCost`, `expandIncubator`, `benchCulture` / `focusCulture`, and the `cultures` array on `GameState`. Awards read `BUBBLE` (`lifeDays` 2, `touchLifeDays` 3) through `bubbleLife`; the `st.live` split keeps the calibrated sweeps on the one-day clock. |
+| **Incubation matrix and map awards** | `src/game/sim.ts` | `INCUBATOR` (`base` 1, `max` 3, `costs` 16/34), `slotCapacity`, `slotCost`, `expandIncubator`, `benchCulture` / `focusCulture`, and the `cultures` array on `GameState`. Awards read `BUBBLE` (`lifeDays` 2, `touchLifeDays` 3) through `bubbleLife`; the `st.live` split keeps the calibrated sweeps on the one-day clock. `pushBubble` banks a player's overflow (`st.live`) instead of dropping it. |
 | | `src/components/SidePanel.tsx`, `src/components/GenomeLattice.tsx` | The `INCUBATION SLOTS X / Y` row with the dish chips, the bench lens and the `+ DISH` button; the per-cell culture ring and the dossier's slot state. |
+| | `src/game/awards.ts` | `groupAwards`: awards from the same country merge into one badge — summed amount, oldest first — and every id in the group pops on one tap. |
 | | `DnaMark` in `src/components/MapView.tsx`, `.map-bubble` in `src/styles.css` | The award badge: a two-strand helix plus `+N` in one pill, and the 44 px target under a coarse pointer. |
 | **Directives, previews and map echoes** | `src/game/sitrep.ts`, `src/game/preview.ts`, `src/components/DeltaList.tsx` | The HUD's one-line directive for both chairs, and the before → after rows each card prints. `cureDeltas` / `operationDeltas` / `traitDeltas` compute the after-value with the same expression the order uses; `deltaSummary` is the one-line form the map echo shows. |
-| | `src/components/MapView.tsx` (`MapEcho`, `.map-echo` in `src/styles.css`) | The ripple an order leaves on the plate and the `BSL-4 ACTION ECHO` readout; `App.tsx` sets the echo after a successful `runCure` / `runOperation` and clears it on a timer. |
+| | `src/components/MapView.tsx`, `src/game/echo.ts` (`.map-echo` in `src/styles.css`) | The ripple an order leaves on the plate and the `BSL-4 ACTION ECHO` readout. `raiseEcho` / `settleEcho` / `echoFor` bind an echo to the run object that raised it, so a restart, a resume or a replay cannot draw the previous run's; `App.tsx` raises one after a successful `runCure` / `runOperation`. |
 | **Android build** | `capacitor.config.ts`, `android/`, `.github/workflows/android-apk.yml` | The Capacitor wrapper (`webDir: dist`, https scheme), the Gradle project, and the tag-triggered workflow that builds, signs (debug keystore), renames to `pandemic-evolved-vX.Y.Z.apk` and attaches it to the release. |
 | **First-run briefing and mobile hints** | `src/game/tutorial.ts`, `src/components/TutorialCard.tsx` | `TUTORIAL_STEPS` (four steps of copy), the `pandemic.briefing.v1` flag that makes it once per browser, and the card itself. Add a step here and the card numbers itself. |
 | | `src/components/RotateHint.tsx`, `src/styles.css` (`max-width: 639px` portrait block) | The portrait rotate line, its `pandemic.rotate.v1` dismissal, and the media query that decides where it can appear at all. |
@@ -252,9 +274,18 @@ console. To host the desk as well, deploy `api/intel.ts` (Vercel, Cloudflare Wor
 npm test          # node:test suites in scripts/ (determinism, features, balance math, UI)
 npm run build     # type check is part of the build
 npm run ui:gate   # drives Chromium over the five screens, 5/5 must pass
+npm run test:chaos     # 520 seeded simulation runs + a three-profile Playwright thrasher
 npm run check     # test + build + ui:gate + the calibration sweep (222/288)
 npm run balance:cure   # the cure-side sweep; every row must report 0 timeouts
 ```
+
+`npm run test:chaos` is the adversarial gate. `chaos:sim` drives both chairs, every pathogen class
+and difficulty, with double taps near zero DNA, a full and emptying incubation bench, mid-run
+save/reload, v1.3 and malformed payloads, and resets into new runs, checking the purses, every
+country's population, the bench and a fresh run's emptiness after every action and tick. `chaos:ui`
+serves `dist/` and thrashes it on a desktop window and a phone in both orientations. A failing
+simulation run prints its seed and its last actions; `npm run chaos:sim -- --seed=<N> --verbose`
+replays exactly that run.
 
 `npm run check` is a calibration gate, not a golden path: each cell is compared with the level that
 same arm reaches, so a losing normal seed is the calibrated result rather than a failed check.
