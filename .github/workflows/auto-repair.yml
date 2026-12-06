@@ -125,8 +125,58 @@ jobs:
           BODY
           echo "auto-repair: asked #${ISSUE} for a model key"
 
-      - uses: actions/checkout@v4
+      - name: Install the repair agent
         if: steps.provider.outputs.provider != 'none'
+        run: npm install --global @opencode/cli
+
+      # Two dry runs earned this step. The first failed in four seconds on a model id opencode did
+      # not know (`Model unavailable`); the second spent forty-five minutes letting an agent hunt
+      # for a bug in an issue that described none, until the job timeout cancelled it. One tiny call
+      # turns both into a clear stop in under a minute, and it proves the key works before an agent
+      # is trusted with a branch.
+      - name: Does the model answer?
+        if: steps.provider.outputs.provider != 'none'
+        env:
+          MODEL: ${{ steps.provider.outputs.model }}
+        run: |
+          set -euo pipefail
+          export OPENCODE_CONFIG_CONTENT='{"share":"disabled"}'
+          opencode run --standalone ${MODEL:+--model "$MODEL"} "Reply with exactly: OK"
+          echo "auto-repair: ${MODEL} answered"
+
+      # Every issue the fuzzer files carries a replay line — a simulation seed or a thrasher
+      # profile. Without one there is nothing to reproduce, and an agent given a blank bug will
+      # invent one: say so once and leave the build green, the same way the missing-key path does.
+      - name: Is there anything to reproduce?
+        id: repro
+        if: steps.provider.outputs.provider != 'none'
+        run: |
+          set -euo pipefail
+          body=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')
+          if printf '%s' "$body" | grep -qE -- '--seed=[0-9]+|--profile=[A-Za-z0-9_-]+'; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+            echo "auto-repair: #${ISSUE} carries a replay command"
+            exit 0
+          fi
+          echo "run=no" >> "$GITHUB_OUTPUT"
+          marker='<!-- auto-repair:no-repro -->'
+          if gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json comments \
+              --jq '.comments[].body' | grep -qF "$marker"; then
+            echo "auto-repair: already told #${ISSUE} there is nothing to reproduce"
+            exit 0
+          fi
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file - <<BODY
+          <!-- auto-repair:no-repro -->
+          **Nothing to reproduce, so no fix was attempted.**
+
+          The repair agent starts from the failing replay line the fuzzer puts in the issue: \`npm run chaos:sim -- --seed=<N> --verbose\` or \`npm run chaos:ui -- --profile=<id>\`. This issue carries neither.
+
+          Add the seed (the in-tab crash card includes it), or assign **@copilot** and describe the symptom instead.
+          BODY
+          echo "auto-repair: #${ISSUE} has no replay command — asked for one"
+
+      - uses: actions/checkout@v4
+        if: steps.repro.outputs.run == 'yes'
         with:
           ref: main
           # The agent commits and pushes from here, so it needs a normal clone rather than a
@@ -134,21 +184,20 @@ jobs:
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
-        if: steps.provider.outputs.provider != 'none'
+        if: steps.repro.outputs.run == 'yes'
         with:
           node-version: 24
           cache: npm
 
       - name: Install
-        if: steps.provider.outputs.provider != 'none'
+        if: steps.repro.outputs.run == 'yes'
         run: npm ci
 
-      - name: Install the repair agent
-        if: steps.provider.outputs.provider != 'none'
-        run: npm install --global @opencode/cli
-
       - name: Reproduce, fix, test and open the pull request
-        if: steps.provider.outputs.provider != 'none'
+        if: steps.repro.outputs.run == 'yes'
+        # A repair that needs longer than this is not a repair; the step budget is what stops an
+        # agent wandering instead of the 45-minute job timeout taking the whole run with it.
+        timeout-minutes: 25
         env:
           PROVIDER: ${{ steps.provider.outputs.provider }}
           MODEL: ${{ steps.provider.outputs.model }}
@@ -197,7 +246,7 @@ jobs:
 
       - name: Make sure the pull request exists — and that it gets a gate
         id: pr
-        if: steps.provider.outputs.provider != 'none'
+        if: steps.repro.outputs.run == 'yes'
         run: |
           set -euo pipefail
           branch="fix/auto-bug-${ISSUE}"
@@ -230,13 +279,17 @@ jobs:
             echo "::warning::could not dispatch the gate on ${branch}; the PR stays unmergeable until it runs"
           fi
 
+      # `cancelled()` matters as much as `failure()`: the forty-five-minute timeout that ended the
+      # second dry run cancelled the job, and a cancellation does not satisfy `failure()`, so the
+      # issue was left with no message at all about why nothing happened.
       - name: Say what happened when the repair failed
-        if: failure() && steps.provider.outputs.provider != 'none'
+        if: (failure() || cancelled()) && steps.provider.outputs.provider != 'none'
         run: |
           set -euo pipefail
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file - <<BODY
           <!-- auto-repair:failure -->
           **The automated repair did not finish.** No pull request was opened from this run.
+          If it was cancelled, the step hit its 25-minute budget.
 
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
 
