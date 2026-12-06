@@ -16,7 +16,9 @@ export function CrashBanner() {
 
   useEffect(() => subscribeToCrashes(setCrash), []);
 
-  if (!crash) return null;
+  // A render crash is drawn by `ErrorBoundary` as a full-screen card carrying both exits: two
+  // reports of one crash would be one too many.
+  if (!crash || crash.kind === "render") return null;
 
   return (
     <aside className="crash-banner" role="alert" aria-live="assertive">

@@ -6,21 +6,28 @@ import type { GameState } from "./types";
  *
  * A static build has no server to catch a stack trace, so the only two things that can happen to a
  * crash are a console line the player never reads and a GitHub issue nobody files. This module is
- * the third: `error` and `unhandledrejection` are caught once, packaged with what the run can prove
- * — the app's version, the chair, the day and the seed — and offered as a one-click issue whose
- * title and body are already written. When the owner has set a Sentry DSN the same record is
- * forwarded there too; with no DSN nothing leaves the tab but the click the player makes.
+ * the third: `error` and `unhandledrejection` are caught once, and a render error is handed in by
+ * `ErrorBoundary` through the same door, so all three arrive as one record — the app's version, the
+ * chair, the day and the seed — and one card whose link opens a written issue. When the owner has set
+ * a Sentry DSN the same record is forwarded there too; with no DSN nothing leaves the tab but the
+ * click the player makes.
  *
- * Nothing here reads the run itself: the caller passes a reader, so a crash on the setup screen and
- * a crash on day 400 both describe what was actually open. The record carries a *summary* of the
- * browser, never the raw user agent or the page URL, which is the same privacy line
- * `bugReport.ts` draws for a typed report.
+ * Nothing here reads the run itself: the app installs a reader, so a crash on the setup screen and a
+ * crash on day 400 both describe what was actually open. The record carries a *summary* of the
+ * browser, never the raw user agent or the page URL, which is the same privacy line `bugReport.ts`
+ * draws for a typed report.
  *
  * A crash is view state, not run state: the record is stamped with the wall clock because a reader
  * needs to know *when* it happened, and the simulation never sees it.
  */
 
-export type CrashKind = "error" | "rejection";
+export type CrashKind = "error" | "rejection" | "render";
+
+const KIND_LABEL: Record<CrashKind, string> = {
+  error: "uncaught error",
+  rejection: "unhandled promise",
+  render: "render error",
+};
 
 /** The run the crash interrupted. Null on the setup screen, where there is no run to describe. */
 export interface CrashRun {
@@ -103,7 +110,7 @@ export function runFacts(st: GameState | null): CrashRun | null {
 export function crashDiagnostics(record: CrashRecord): string[] {
   const lines = [
     `App: Pandemic: Evolved ${APP_VERSION}`,
-    `Crash: ${record.kind === "rejection" ? "unhandled promise" : "uncaught error"} at ${record.at}`,
+    `Crash: ${KIND_LABEL[record.kind]} at ${record.at}`,
     `Browser: ${record.browser}`,
   ];
   if (record.run) {
@@ -218,6 +225,58 @@ async function forwardToSentry(dsn: string, record: CrashRecord): Promise<void> 
   });
 }
 
+/**
+ * What the session knows about itself. Installed once by `installCrashReporter`; a boundary that
+ * catches before the install lands still reports, with the default browser label and no forwarding.
+ */
+interface Session {
+  browser: string;
+  dsn: string;
+  forwarded: number;
+}
+
+const session: Session = { browser: "an unknown runtime", dsn: "", forwarded: 0 };
+let runReader: () => GameState | null = () => null;
+
+export interface ReportOptions {
+  /** A stack the thrown value did not carry — React's component stack, or an error event's site. */
+  stack?: string | null;
+}
+
+/**
+ * Package a crash and announce it. This is the single door: the window listeners, the error boundary
+ * and any future catcher all arrive here, so the card, the signature and the Sentry forward cannot
+ * disagree about what happened.
+ */
+export function reportCrash(kind: CrashKind, value: unknown, options: ReportOptions = {}): CrashRecord {
+  const message = crashMessage(value);
+  let run: CrashRun | null = null;
+  try {
+    run = runFacts(runReader());
+  } catch {
+    // A reader that itself throws is the one failure this module must survive: report the crash
+    // without a run rather than lose it inside the handler that was meant to keep it.
+    run = null;
+  }
+  const record: CrashRecord = {
+    message,
+    signature: crashSignature(message),
+    // A caller's stack wins: the boundary hands in React's component stack appended to the error's,
+    // which is strictly more than the thrown value alone carries.
+    stack: options.stack?.trim() ? options.stack : crashStack(value),
+    kind,
+    at: new Date().toISOString(),
+    browser: session.browser,
+    run,
+  };
+  announce(record);
+  if (session.dsn && session.forwarded < SENTRY_LIMIT) {
+    session.forwarded += 1;
+    void forwardToSentry(session.dsn, record).catch(() => {});
+  }
+  return record;
+}
+
 export interface CrashReporterOptions {
   /** "Chrome 141 on Windows", from `browserSummary`; the reporter never reads the user agent itself. */
   browser?: string;
@@ -237,41 +296,17 @@ export function installCrashReporter(
 ): () => void {
   if (typeof window === "undefined") return () => {};
   const env = (import.meta as unknown as { env?: { VITE_SENTRY_DSN?: string } }).env;
-  const dsn = (options.sentryDsn ?? env?.VITE_SENTRY_DSN ?? "").trim();
-  const browser = options.browser ?? "an unknown runtime";
-  let forwarded = 0;
-
-  const report = (kind: CrashKind, value: unknown, fallbackStack: string | null = null) => {
-    const message = crashMessage(value);
-    let run: CrashRun | null = null;
-    try {
-      run = runFacts(read());
-    } catch {
-      // A reader that itself throws is the one failure this module must survive: report the crash
-      // without a run rather than lose it inside the handler that was meant to keep it.
-      run = null;
-    }
-    const record: CrashRecord = {
-      message,
-      signature: crashSignature(message),
-      stack: crashStack(value) ?? fallbackStack,
-      kind,
-      at: new Date().toISOString(),
-      browser,
-      run,
-    };
-    announce(record);
-    if (dsn && forwarded < SENTRY_LIMIT) {
-      forwarded += 1;
-      void forwardToSentry(dsn, record).catch(() => {});
-    }
-  };
+  runReader = read;
+  if (options.browser) session.browser = options.browser;
+  session.dsn = (options.sentryDsn ?? env?.VITE_SENTRY_DSN ?? "").trim();
 
   const onError = (event: ErrorEvent) => {
     const value = event.error ?? event.message ?? "an error without a message";
-    report("error", value, event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null);
+    reportCrash("error", value, {
+      stack: event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null,
+    });
   };
-  const onRejection = (event: PromiseRejectionEvent) => report("rejection", event.reason);
+  const onRejection = (event: PromiseRejectionEvent) => reportCrash("rejection", event.reason);
 
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);

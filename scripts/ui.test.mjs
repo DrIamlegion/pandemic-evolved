@@ -750,3 +750,24 @@ test("the reporter installs nothing where there is no window, and hands back its
   ui.telemetry.dismissCrash();
   assert.equal(ui.telemetry.lastCrash(), null, "dismissing nothing is not a crash");
 });
+test("a throwing child is caught by the boundary and carded, not lost to a blank tab", () => {
+  const html = ui.renderErrorBoundary(
+    new Error("Cannot read properties of undefined (reading 'regions')"),
+  );
+  assert.ok(html.includes("SIMULATION HALTED"), "the tab says what happened");
+  assert.ok(html.includes("RELOAD SIMULATION"), "there is a way back to the last autosave");
+  assert.ok(html.includes("REPORT CRASH TO GITHUB"), "and a way to file it");
+  assert.match(
+    html,
+    /href="https:\/\/github\.com\/DrIamlegion\/pandemic-evolved\/issues\/new\?labels=auto-bug&amp;title=/,
+    "the report opens pre-filled, in the fuzzer's own queue",
+  );
+  // The boundary feeds the reporter the window listeners feed, so the card it just drew has facts
+  // and the same record is what the issue link carries.
+  const record = ui.telemetry.lastCrash();
+  assert.equal(record.kind, "render", "a render crash is filed as one");
+  assert.ok(record.message.includes("reading 'regions'"));
+  assert.ok(record.stack.includes("at Boom (boom.tsx:3:9)"), "React's component stack travels too");
+  // The card prints the message; React escapes its apostrophes, so the prefix is what holds.
+  assert.ok(html.includes("Cannot read properties of undefined"), "the card prints the error it caught");
+});

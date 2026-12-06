@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { CrashBanner } from "./components/CrashBanner";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles.css";
 
@@ -8,7 +9,9 @@ import "./styles.css";
 // be the thing that has to render the report of it.
 createRoot(document.getElementById("root")!).render(
   <>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
     <CrashBanner />
   </>,
 );

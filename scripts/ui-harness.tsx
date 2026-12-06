@@ -1,4 +1,6 @@
 import { createElement } from "react";
+import type { ErrorInfo, ReactElement } from "react";
+import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SidePanel } from "../src/components/SidePanel";
 import type { RailSection } from "../src/components/SidePanel";
@@ -191,6 +193,20 @@ export { handleDialogKey } from "../src/components/BugReportModal";
 export * as bugReport from "../src/bugReport";
 // The crash net's wording and its issue link, read through the bundle for the same reason.
 export * as telemetry from "../src/game/telemetry";
+export { ErrorBoundary };
+
+/**
+ * The boundary as React drives it, replayed against a real instance of the class the app mounts: the
+ * static derivation flips the state, the commit hands the error to the reporter, and the fallback is
+ * what renders. `renderToStaticMarkup` cannot run an error boundary — server rendering rethrows
+ * instead of catching — so the suite performs those same three steps rather than mount a DOM.
+ */
+export function renderErrorBoundary(error: Error): string {
+  const instance = new ErrorBoundary({ children: null });
+  Object.assign(instance.state, ErrorBoundary.getDerivedStateFromError());
+  instance.componentDidCatch(error, { componentStack: "\n    at Boom (boom.tsx:3:9)" } as ErrorInfo);
+  return renderToStaticMarkup(instance.render() as ReactElement);
+}
 
 /**
  * The plate exactly as the setup mounts it, pointed at one country by the list. The rule tests hold

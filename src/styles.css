@@ -14707,7 +14707,8 @@ a.start-manual {
 /* 44px is the phone audit's floor for anything a thumb can hit, and a crash is exactly when the
    layout a player is looking at has already been broken once. */
 .crash-report,
-.crash-dismiss {
+.crash-dismiss,
+.crash-retry {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -14729,7 +14730,44 @@ a.start-manual {
 .crash-report:hover,
 .crash-report:focus-visible,
 .crash-dismiss:hover,
-.crash-dismiss:focus-visible {
+.crash-dismiss:focus-visible,
+.crash-retry:hover,
+.crash-retry:focus-visible {
   border-color: var(--let);
   color: #fff;
+}
+
+.crash-retry {
+  border-color: var(--cure);
+}
+
+/* The boundary's card owns the whole window, because the screen behind it is the thing that just
+   failed to render. */
+.crash-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(16, 19, 23, 0.94);
+}
+
+.crash-card {
+  display: grid;
+  gap: 10px;
+  width: min(520px, 100%);
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--let);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* The recovery sentence sits between the facts and the two buttons, so it reads quieter than both. */
+.crash-note {
+  margin: 0;
+  font: 500 12px/1.55 var(--mono);
+  color: var(--muted);
 }
