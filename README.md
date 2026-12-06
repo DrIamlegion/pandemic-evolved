@@ -292,6 +292,40 @@ same arm reaches, so a losing normal seed is the calibrated result rather than a
 Balance constants live in `src/game/*` and are frozen — they move only with a sweep behind them
 (`npm run balance:<study>`, see `AGENTS.md`).
 
+## Self-Healing Pipeline
+
+The repository watches itself and repairs itself on GitHub's runners, so nothing in it depends on a
+laptop being open:
+
+```
+nightly-chaos.yml ──▶ auto-bug issue ──▶ auto-repair.yml ──▶ fix PR ──▶ ci-gate.yml ──▶ main
+  (03:00 UTC)          (deduped)            (LLM agent)        (branch)    (five gates)  (Pages)
+```
+
+1. **Detect — `.github/workflows/nightly-chaos.yml`.** Each night derives a fresh seed range from the
+   calendar and the run number, plays 520 seeded simulations and thrashes the built app on a desktop
+   window and a phone. A clean night files nothing.
+2. **Queue — `auto-bug` issues.** `scripts/chaos-report.mjs` files at most three issues per night,
+   one per distinct failure, each carrying its replay command and an `<!-- auto-bug-signature: … -->`
+   marker. A bug that survives a repair attempt costs one issue, not one per night.
+3. **Repair — `.github/workflows/auto-repair.yml`.** Labelling an issue `auto-bug` starts a cloud coding
+   agent on `main`: it replays the seed, makes a minimal root-cause fix plus a regression test, runs
+   `npx tsc -b`, `npm test`, `npm run balance` and `npm run build`, and pushes `fix/auto-bug-<n>` with a
+   pull request that closes the issue. One run per issue, and none if a fix is already open.
+4. **Verify — `.github/workflows/ci-gate.yml`.** Every pull request runs the five gates and `main`
+   requires the `gate` check, so a repair merges only when the suite, the calibration sweep, the
+   build and the phone audit pass on its own commit. Admins are not exempt.
+
+In the tab, a render or window crash is caught by `ErrorBoundary` / `CrashBanner` and offered as a
+pre-filled issue labelled `auto-bug`, so a player's crash enters the same queue as the fuzzer's.
+
+**Turning the bot on:** add exactly one model key under *Settings → Secrets and variables → Actions* —
+`GEMINI_API_KEY`, `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` — then apply the `auto-bug` label. With no key
+configured the workflow comments once on the issue and exits green, so an unset secret never shows up
+as a red build. A repository variable `AUTO_REPAIR_MODEL` (`provider/model`) pins the model; add
+`AUTO_REPAIR_TOKEN` (a fine-grained PAT) if you want the bot's push itself to start the gate.
+Alternatively, assign **@copilot** to an `auto-bug` issue and let the Copilot coding agent open the fix.
+
 ## Layout
 
 ```
