@@ -4,35 +4,56 @@ name: Android APK
 # this APK, which wraps the same `dist/` in a WebView. Nothing here is signed for a store — the
 # release build uses the debug keystore (see `android/app/build.gradle`), so the artifact installs by
 # side-loading and a fork can reproduce it without owning a certificate.
+#
+# A dispatch takes the tag as an input rather than as the ref it was started from: a tag pushed
+# before this workflow existed still needs its APK, and the alternative — deleting and re-pushing
+# the tag — rewrites a reference players may already have. The tag input therefore checks out that
+# tag and names the artifact after it, exactly as a tag push would.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (for example v1.5.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       # The APK's name *is* the tag, so a run without one has nothing to call it. Failing here beats
       # attaching a file called `pandemic-evolved-.apk` to whichever release happens to be newest.
       - name: Require a release tag
-        if: github.ref_type != 'tag'
         run: |
-          echo "::error::Dispatch this workflow from a v* tag (Actions → Android APK → Run workflow → 'Use workflow from' the tag), not from a branch."
-          exit 1
+          set -euo pipefail
+          case "$TAG" in
+            v*) echo "building $TAG" ;;
+            *)
+              echo "::error::This workflow builds a release APK, so it needs a v* tag — dispatch it with one (Actions → Android APK → Run workflow → tag)."
+              exit 1
+              ;;
+          esac
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
 
+      # Capacitor 9 refuses to run below Node 24, and `cap sync` is what puts this run's `dist/`
+      # into the app, so the pin is part of the build rather than a preference.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build
@@ -48,7 +69,7 @@ jobs:
 
       - name: Build the release APK
         env:
-          APP_VERSION: ${{ github.ref_name }}
+          APP_VERSION: ${{ inputs.tag || github.ref_name }}
           APP_VERSION_CODE: ${{ github.run_number }}
         run: |
           set -euo pipefail
@@ -58,11 +79,11 @@ jobs:
           ./gradlew assembleRelease --no-daemon
 
       - name: Name the APK after the release
-        run: cp android/app/build/outputs/apk/release/app-release.apk "pandemic-evolved-${GITHUB_REF_NAME}.apk"
+        run: cp android/app/build/outputs/apk/release/app-release.apk "pandemic-evolved-${TAG}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pandemic-evolved-apk-${{ github.ref_name }}
+          name: pandemic-evolved-apk-${{ inputs.tag || github.ref_name }}
           path: pandemic-evolved-*.apk
           if-no-files-found: error
 
@@ -71,12 +92,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          apk="pandemic-evolved-${tag}.apk"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" --clobber
+          apk="pandemic-evolved-${TAG}.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" --clobber
           else
             # A tag pushed before anyone wrote release notes still has to end up with the APK, so
             # the release is created here rather than left for a later manual step.
-            gh release create "$tag" "$apk" --title "Pandemic: Evolved ${tag}" --generate-notes
+            gh release create "$TAG" "$apk" --title "Pandemic: Evolved ${TAG}" --generate-notes
           fi
