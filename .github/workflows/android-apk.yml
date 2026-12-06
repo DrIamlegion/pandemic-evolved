@@ -56,7 +56,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Same Sentry switch as the Pages build: the WebView reports through the same crash net.
       - run: npm run build
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
       # Copies `dist/` into `android/app/src/main/assets/public` and regenerates the plugin wiring,
       # so the APK can only ever contain the build this run just made.
       - run: npx cap sync android

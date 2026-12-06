@@ -677,3 +677,76 @@ test("Escape closes the report card, and nothing else does", () => {
   assert.equal(ui.handleDialogKey(press("?"), () => closed++), false);
   assert.equal(closed, 1, "typing is not a close");
 });
+
+test("a crash is packaged with the chair, the day and the seed it broke on", () => {
+  const st = ui.startFromOrigin("usa", 7);
+  assert.deepEqual(ui.telemetry.runFacts(st), { chair: "pathogen", day: st.day, seed: st.seed });
+  assert.equal(ui.telemetry.runFacts(null), null, "the setup screen has no run to name");
+
+  const cure = ui.startFromOrigin("usa", 7);
+  cure.mode = "cure";
+  assert.equal(ui.telemetry.runFacts(cure).chair, "cure", "the world's chair is the cure");
+
+  const record = {
+    message: "Cannot read properties of undefined (reading 'regions')",
+    signature: ui.telemetry.crashSignature("Cannot read properties of undefined (reading 'regions')"),
+    stack: "TypeError: Cannot read properties of undefined\n    at stepDay (sim.ts:412:9)",
+    kind: "error",
+    at: "2026-12-06T03:00:00.000Z",
+    browser: "Chrome 141 on Windows",
+    run: ui.telemetry.runFacts(st),
+  };
+  const lines = ui.telemetry.crashDiagnostics(record);
+  assert.ok(lines.includes(`App: Pandemic: Evolved ${APP_VERSION}`), "the version travels with it");
+  assert.ok(lines.includes(`Run: day ${st.day} · seed ${st.seed}`), "the run travels with it");
+  assert.ok(lines.includes("Chair: pathogen"));
+  assert.ok(lines.includes("Browser: Chrome 141 on Windows"), "a summary, not the user agent");
+
+  const setup = ui.telemetry.crashDiagnostics({ ...record, run: null });
+  assert.ok(setup.includes("Run: none — setup screen"));
+});
+
+test("one crash has one signature, whatever numbers it carries", () => {
+  const a = ui.telemetry.crashSignature("regions.usa holds 1200 people in a country of 1000");
+  const b = ui.telemetry.crashSignature("regions.usa holds 3400 people in a country of 1200");
+  assert.equal(a, b, "the same bug on two days is the same signature");
+  assert.notEqual(a, ui.telemetry.crashSignature("dna = NaN"));
+  assert.ok(ui.telemetry.crashSignature("x".repeat(400)).length <= 120, "a signature stays a key");
+});
+
+test("the crash card's link is a pre-filled, labelled issue", () => {
+  const record = {
+    message: "Cannot read properties of undefined (reading 'regions')",
+    signature: ui.telemetry.crashSignature("Cannot read properties of undefined (reading 'regions')"),
+    stack: "TypeError: Cannot read properties of undefined\n    at stepDay (sim.ts:412:9)",
+    kind: "rejection",
+    at: "2026-12-06T03:00:00.000Z",
+    browser: "Chrome 141 on Windows",
+    run: { chair: "pathogen", day: 12, seed: 4242 },
+  };
+  const url = ui.telemetry.crashIssueUrl(record);
+  assert.ok(url.startsWith("https://github.com/DrIamlegion/pandemic-evolved/issues/new?"));
+  assert.ok(url.includes("labels=auto-bug"), "a crash joins the nightly fuzzer's queue");
+  const body = decodeURIComponent(url.slice(url.indexOf("&body=") + "&body=".length));
+  assert.ok(body.includes(`**Crash on Pandemic: Evolved ${APP_VERSION}**`));
+  assert.ok(body.includes("- Run: day 12 · seed 4242"));
+  assert.ok(body.includes("at stepDay (sim.ts:412:9)"), "the stack is in the report");
+  assert.ok(body.includes(`<!-- crash-signature: ${record.signature} -->`), "the dedupe marker is there");
+  assert.ok(!/mozilla\/5\.0/i.test(url), "no raw user agent leaves the tab");
+});
+
+test("what a promise rejected with still lands as one readable line", () => {
+  assert.equal(ui.telemetry.crashMessage(new Error("boom\n    at something")), "boom");
+  assert.equal(ui.telemetry.crashMessage("the intel fetch died"), "the intel fetch died");
+  assert.equal(ui.telemetry.crashMessage(undefined), "an empty rejection");
+  assert.ok(ui.telemetry.crashMessage("x".repeat(600)).length <= 240, "a message is a line");
+});
+
+test("the reporter installs nothing where there is no window, and hands back its uninstall", () => {
+  const uninstall = ui.telemetry.installCrashReporter(() => null);
+  assert.equal(typeof uninstall, "function");
+  uninstall();
+  assert.equal(ui.telemetry.lastCrash(), null, "no crash has been caught in the suite");
+  ui.telemetry.dismissCrash();
+  assert.equal(ui.telemetry.lastCrash(), null, "dismissing nothing is not a crash");
+});

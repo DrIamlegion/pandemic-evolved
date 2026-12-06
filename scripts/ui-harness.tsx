@@ -189,6 +189,8 @@ export { handleDialogKey } from "../src/components/BugReportModal";
 // The report's words, read through the same bundle the card renders from: `src/` uses extensionless
 // imports, which node cannot load on its own, so the suite gets the module here instead.
 export * as bugReport from "../src/bugReport";
+// The crash net's wording and its issue link, read through the bundle for the same reason.
+export * as telemetry from "../src/game/telemetry";
 
 /**
  * The plate exactly as the setup mounts it, pointed at one country by the list. The rule tests hold

@@ -1,9 +1,17 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { CrashBanner } from "./components/CrashBanner";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles.css";
 
-createRoot(document.getElementById("root")!).render(<App />);
+// The crash card sits beside the app rather than inside it: a screen whose own tree threw must not
+// be the thing that has to render the report of it.
+createRoot(document.getElementById("root")!).render(
+  <>
+    <App />
+    <CrashBanner />
+  </>,
+);
 
 // "Add to Home Screen" needs the production build's offline shell (`public/sw.js`). It is not
 // registered from `npm run dev`: a worker caching Vite's live modules would serve a stale tab, and

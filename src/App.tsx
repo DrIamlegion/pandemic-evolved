@@ -15,6 +15,8 @@ import { TutorialCard } from "./components/TutorialCard";
 import { RotateHint } from "./components/RotateHint";
 import { backBriefing, loadBriefing, nextBriefing, saveBriefing } from "./game/tutorial";
 import { DISCORD_INVITE_URL } from "./config";
+import { browserSummary } from "./bugReport";
+import { installCrashReporter } from "./game/telemetry";
 import { AudioToggle } from "./components/AudioToggle";
 import { LiveRegion } from "./components/LiveRegion";
 import { NewsReport } from "./components/NewsReport";
@@ -571,6 +573,15 @@ export default function App() {
     () => () => {
       if (echoTimer.current !== null) window.clearTimeout(echoTimer.current);
     },
+    [],
+  );
+
+  // The crash net: a screen that throws, or a promise nothing caught, is packaged with the run that
+  // was open and offered as a one-click issue. Installed once, and it reads the run through the same
+  // ref the rest of the app draws from, so the record names the chair, day and seed that broke.
+  useEffect(
+    () =>
+      installCrashReporter(() => gameRef.current, { browser: browserSummary(navigator.userAgent) }),
     [],
   );
 

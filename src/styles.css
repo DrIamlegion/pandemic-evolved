@@ -14658,3 +14658,78 @@ a.start-manual {
   justify-content: center;
   min-width: 44px;
 }
+
+/* ---- the crash net: one card in the corner, mounted beside the app so a screen that threw can
+   still be reported. It never takes focus or the pointer, so the run keeps going underneath it. */
+.crash-banner {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 70;
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100vw - 28px));
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--let);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.crash-head {
+  margin: 0;
+  font: 700 11px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--let);
+}
+
+.crash-line {
+  margin: 0;
+  font: 500 12px/1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.crash-meta {
+  margin: 0;
+  font: 700 11px var(--mono);
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 44px is the phone audit's floor for anything a thumb can hit, and a crash is exactly when the
+   layout a player is looking at has already been broken once. */
+.crash-report,
+.crash-dismiss {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--ink);
+  font: 700 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.crash-report {
+  border-color: rgba(220, 76, 76, 0.55);
+}
+
+.crash-report:hover,
+.crash-report:focus-visible,
+.crash-dismiss:hover,
+.crash-dismiss:focus-visible {
+  border-color: var(--let);
+  color: #fff;
+}

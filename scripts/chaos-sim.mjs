@@ -11,6 +11,7 @@
  *   npm run chaos:sim                    520 seeded runs
  *   npm run chaos:sim -- --runs=1000 --days=200
  *   npm run chaos:sim -- --seed=123456789 --verbose   replay the run a failure printed
+ *   CHAOS_SEED=123456 npm run chaos:sim   walk the range from a base seed (the nightly workflow)
  *
  * The last fifteen actions are printed with the seed, so a failure is a sequence to re-run, not a
  * story about one. Exit code 1 when anything breaks.
@@ -28,9 +29,12 @@ for (const argument of process.argv.slice(2)) {
   argv.set(key, value ?? "1");
 }
 
-const RUNS = Number(argv.get("runs") ?? 520);
+// The nightly workflow randomises the range through the environment: `npm run test:chaos` runs two
+// scripts, so npm's trailing arguments would land on the second one and never reach the sim. A flag
+// still wins, so a hand-run sweep and a replay behave exactly as they always have.
+const RUNS = Number(argv.get("runs") ?? process.env.CHAOS_RUNS ?? 520);
 const DAYS = Number(argv.get("days") ?? 120);
-const BASE = Number(argv.get("seed") ?? 1);
+const BASE = Number(argv.get("seed") ?? process.env.CHAOS_SEED ?? 1);
 const VERBOSE = argv.has("verbose");
 const ONLY = argv.has("seed") ? BASE : null;
 

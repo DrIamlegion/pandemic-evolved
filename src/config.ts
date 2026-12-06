@@ -12,6 +12,8 @@ export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues/new`;
 /** Where a phone gets the native build, and what the start screen asks for a newer one. */
 export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases/latest`;
 export const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/DrIamlegion/pandemic-evolved/releases/latest`;
+/** The label the nightly fuzzer files under, and the one a crash report joins when it is filed. */
+export const AUTO_BUG_LABEL = "auto-bug";
 /** The two platform forms; `.github/ISSUE_TEMPLATE/config.yml` disables blank issues. */
 export const MOBILE_ISSUE_TEMPLATE = "mobile-bug.yml";
 export const DESKTOP_ISSUE_TEMPLATE = "desktop-bug.yml";

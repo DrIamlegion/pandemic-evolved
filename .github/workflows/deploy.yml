@@ -42,7 +42,12 @@ jobs:
       - name: Test
         run: npm test
 
+      # The crash reporter forwards to Sentry only when a DSN is configured. A DSN is a public,
+      # write-only ingest key, so passing it through a repository secret is enough; unset means the
+      # card's GitHub link is the only way out of the tab.
       - name: Build
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: npm run build
 
       - uses: actions/configure-pages@v5
