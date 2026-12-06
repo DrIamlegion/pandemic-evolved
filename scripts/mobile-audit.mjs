@@ -596,8 +596,24 @@ async function auditProfile(results, browser, profile, base) {
     // Same-origin failures and anything the engine calls CORS. A 404 from the optional live news
     // desk is not one of them: the static server has no API route and the client keeps its local
     // bulletin by design, so that one request is excluded by name.
+    // WebKit raises a pageerror for MapLibre's blob worker scripts once the page is controlled by
+    // the production service worker — `…tp://127.0.0.1:<port>/<uuid> due to access control checks`,
+    // one per worker, in landscape — while the map itself paints and `map:maplibre` passes on the
+    // same profile. It is the engine's cross-origin check on a `blob:` URL created before the
+    // worker claim, not anything this build serves. Narrow on purpose: a pageerror, on a WebKit
+    // profile, carrying that phrase, about a loopback URL with a worker's UUID; the truncated
+    // `ttp://` in the message is why the scheme is matched without its first letter. Every other
+    // pageerror still fails the check.
+    const webkitBlobWorker = (entry) =>
+      profile.id.startsWith("wk") &&
+      entry.kind === "pageerror" &&
+      /due to access control checks/i.test(entry.text) &&
+      /tp:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(entry.text);
+
+    const quirk = errors.filter(webkitBlobWorker);
     const owned = errors.filter((entry) => {
       if (/\/api\/intel/.test(entry.text)) return false;
+      if (webkitBlobWorker(entry)) return false;
       return entry.kind !== "console" || /cors|cross-origin|access-control|service.?worker/i.test(entry.text);
     });
     results.add(
@@ -605,7 +621,9 @@ async function auditProfile(results, browser, profile, base) {
       profile.id,
       owned.length === 0,
       owned.length === 0
-        ? `${errors.length} console message(s), none same-origin or CORS`
+        ? `${errors.length} console message(s), none same-origin or CORS${
+            quirk.length ? ` (${quirk.length} WebKit blob-worker pageerror(s) ignored)` : ""
+          }`
         : owned
             .slice(0, 4)
             .map((entry) => `${entry.kind}: ${entry.text.slice(0, 140)}`)
