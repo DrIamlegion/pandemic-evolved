@@ -81,12 +81,14 @@ jobs:
         if: steps.in-flight.outputs.open == 'false'
         run: |
           set -euo pipefail
+          # Ids below are from opencode's own registry (models.dev); an id it does not know fails
+          # the run with `Model unavailable`, which is how the first dry run found this list wrong.
           if [ -n "${GEMINI_API_KEY:-}" ]; then
-            provider=gemini; model="google/gemini-3-pro"
+            provider=gemini; model="google/gemini-pro-latest"
           elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
             provider=anthropic; model="anthropic/claude-sonnet-5-5"
           elif [ -n "${OPENAI_API_KEY:-}" ]; then
-            provider=openai; model="openai/gpt-6.1"
+            provider=openai; model="openai/gpt-6.2-sol"
           else
             provider=none; model=""
           fi
@@ -174,6 +176,8 @@ jobs:
           1. Reproduce the failure before changing anything.${seed:+
              The issue has a seed: run \`npm run chaos:sim -- --seed=${seed} --verbose\` and read the report.
              If that seed is clean now, say so and stop instead of inventing a fix.}
+             If nothing reproduces — a clean seed, or an issue that says no code change is needed —
+             stop there: print what you ran and exit without creating a branch or a pull request.
           2. Find the root cause and make the minimal fix. Do not tune simulation constants (balance is
              frozen), do not reformat untouched code, and do not weaken or delete a test. Add a
              regression test in scripts/ that fails before your fix and passes after it.
