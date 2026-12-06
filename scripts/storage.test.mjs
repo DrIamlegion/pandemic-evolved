@@ -96,6 +96,66 @@ test("an old save is migrated: the fields added later start empty", () => {
   assert.ok(storage.deserializeRun(storage.serializeRun(back)));
 });
 
+test("a save written before the live flag resumes as a player's run", () => {
+  // `live` is what the longer award window and the field samples hang on. A save that predates it
+  // would otherwise be resumed on the sweeps' one-day clock — the v1.4 loss returning through the
+  // storage door — and would never scatter a sample again.
+  const st = run();
+  st.bubbleLife = 3;
+  const parsed = JSON.parse(storage.serializeRun(st));
+  delete parsed.state.live;
+  const back = storage.migrateSave(parsed);
+  assert.ok(back);
+  assert.equal(back.live, true, "a saved run is a player's run");
+  assert.equal(back.bubbleLife, 3, "and keeps the clock it was played on");
+});
+
+test("a save from before the lab counters existed resumes with them at zero", () => {
+  const st = run();
+  const parsed = JSON.parse(storage.serializeRun(st));
+  delete parsed.state.caseUnread;
+  delete parsed.state.lastCulture;
+  const back = storage.migrateSave(parsed);
+  assert.ok(back);
+  assert.equal(back.caseUnread, 0, "an undefined counter would turn the next landing into NaN");
+  assert.equal(back.lastCulture, null);
+});
+
+test("a corrupted save is refused, not resumed into a NaN purse", () => {
+  const cases = {
+    dna: (parsed) => {
+      parsed.state.dna = "not a number";
+    },
+    negative: (parsed) => {
+      parsed.state.dna = -5;
+    },
+    budget: (parsed) => {
+      parsed.state.budget = null;
+    },
+    credits: (parsed) => {
+      parsed.state.credits = Number.NaN;
+    },
+    cure: (parsed) => {
+      parsed.state.cure = "x";
+    },
+    region: (parsed, st) => {
+      parsed.state.regions[st.origin].infected = "many";
+    },
+    missingRegion: (parsed, st) => {
+      delete parsed.state.regions[st.origin];
+    },
+  };
+  for (const [name, corrupt] of Object.entries(cases)) {
+    const st = run();
+    const parsed = JSON.parse(storage.serializeRun(st));
+    corrupt(parsed, st);
+    // A purse of `null` compares below every price, and a region of strings spreads NaN through the
+    // map on the first tick. Neither shape is one this build can play, so it is refused rather than
+    // guessed at.
+    assert.equal(storage.migrateSave(parsed), null, `${name} was resumed`);
+  }
+});
+
 test("a bare state from before the envelope is accepted, a broken one is not", () => {
   const st = run();
   assert.ok(storage.migrateSave(st), "v0 is the state itself");

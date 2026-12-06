@@ -175,6 +175,126 @@ test("every dish counts down on the same clock and lands its own trait", () => {
   assert.equal(st.incubated.t_water1, true, "both halves came out of the lab");
 });
 
+test("three dishes that finish on the same day all land, with three exhibits", () => {
+  const st = run();
+  st.dna = 600;
+  assert.equal(evo.expandIncubator(st), true);
+  assert.equal(evo.expandIncubator(st), true);
+  const picked = ["t_air1", "t_water1", "t_rodent"];
+  for (const id of picked) assert.ok(evo.startIncubation(st, id), `${id} should start`);
+  assert.equal(st.cultures.length, 3, "three dishes are growing");
+  evo.focusCulture(st, picked[1]);
+
+  // The matrix's worst case: every dish reaches zero on one tick.
+  for (const culture of st.cultures) culture.daysLeft = 1;
+  const unread = st.caseUnread;
+  evo.stepDay(st);
+
+  assert.equal(st.cultures.length, 0, "the bench empties in one tick");
+  for (const id of picked) {
+    assert.equal(st.purchased[id], true, `${id} landed`);
+    assert.equal(st.incubated[id], true, `${id} is marked as grown`);
+  }
+  assert.equal(st.moves.filter((move) => picked.includes(move.nodeId)).length, 3, "one move each");
+  assert.equal(st.caseUnread, unread + 3, "each landing is its own exhibit in the file");
+  assert.ok(picked.includes(st.lastCulture.nodeId), "the completion line names a trait that landed");
+  assert.equal(st.cultureFocus, null, "the lens has nothing left to hold");
+});
+
+test("a trait on the bench cannot also be bought outright", () => {
+  // The dish already paid for the trait. An outright purchase on top would charge twice and leave a
+  // dish growing something the genome owns — the state the chaos fuzzer caught a drift producing.
+  const st = run();
+  st.dna = 600;
+  assert.ok(evo.buyNode(st, "t_air1"));
+  assert.ok(evo.startIncubation(st, "t_air2"));
+  assert.ok(evo.expandIncubator(st));
+  assert.ok(evo.startIncubation(st, "t_rodent"));
+  evo.focusCulture(st, "t_rodent");
+  const purse = st.dna;
+
+  assert.equal(evo.buyNode(st, "t_air2"), false, "the growing trait is not for sale");
+  assert.equal(st.dna, purse, "and nothing is charged");
+  assert.equal(st.purchased.t_air2, undefined);
+  assert.deepEqual(
+    st.cultures.map((culture) => culture.nodeId),
+    ["t_air2", "t_rodent"],
+    "both dishes keep growing",
+  );
+  assert.equal(st.cultureFocus, "t_rodent", "the lens is untouched");
+});
+
+test("a second run starts as an object of its own", () => {
+  const first = run();
+  first.dna = 400;
+  first.bubbles.push({ id: 1, regionId: first.origin, amount: 3, bornAt: 0, bornDay: 1 });
+  first.cultures.push({ nodeId: "t_air1", daysLeft: 2, totalDays: 4, paid: 9, stabilized: false, titrated: false });
+  const second = run();
+  assert.deepEqual(second.cultures, [], "the new bench does not inherit the old dish");
+  assert.deepEqual(second.bubbles, [], "nor its awards");
+  assert.equal(second.caseUnread, 0, "nor its unread exhibits");
+  assert.equal(second.lastCulture, null);
+});
+
+test("a trait cannot be devolved while a dish grows something it unlocks", () => {
+  const st = run();
+  st.dna = 600;
+  assert.ok(evo.buyNode(st, "t_air1"));
+  assert.ok(evo.startIncubation(st, "t_air2"), "the child is on the bench");
+  const purse = st.dna;
+  assert.equal(evo.sellNode(st, "t_air1"), false, "the parent holds while the child grows");
+  assert.equal(st.dna, purse, "and the refund is not paid");
+  evo.cancelIncubation(st, "t_air2");
+  assert.equal(evo.sellNode(st, "t_air1"), true, "with the bench empty it sells again");
+});
+
+test("a finished run cannot widen the bench or refund a dish", () => {
+  const st = run();
+  st.dna = 400;
+  assert.ok(evo.startIncubation(st, "t_air1"));
+  const reserved = st.cultures[0].paid;
+  st.phase = "won";
+  st.ending = "collapse";
+  assert.equal(evo.expandIncubator(st), false, "no new dish after the run is decided");
+  assert.equal(evo.cancelIncubation(st), 0, "and no refund for one either");
+  assert.equal(st.cultures.length, 1, "the dish is untouched");
+  assert.equal(st.dna, 400 - reserved, "the purse is untouched");
+});
+
+test("a save whose dish lost its numbers is repaired, not resumed with NaN", () => {
+  const st = run();
+  st.dna = 400;
+  assert.ok(evo.startIncubation(st, "t_air1"));
+  const saved = JSON.parse(evo.serializeRun(st));
+  const dish = saved.state.cultures[0];
+  delete dish.paid;
+  delete dish.totalDays;
+  delete dish.daysLeft;
+  delete dish.stabilized;
+
+  const back = evo.migrateSave(saved);
+  assert.ok(back);
+  assert.equal(back.cultures.length, 1, "a dish that still names a trait is kept");
+  const repaired = back.cultures[0];
+  assert.equal(repaired.nodeId, "t_air1");
+  assert.ok(Number.isFinite(repaired.paid) && repaired.paid > 0, "priced at today's cost");
+  assert.equal(repaired.totalDays, evo.incubationDays(evo.NODE_BY_ID.t_air1, "bacteria"));
+  assert.equal(repaired.daysLeft, repaired.totalDays, "a full clock, not zero and not NaN");
+  assert.equal(repaired.stabilized, false);
+
+  // The refund a cancel computes has to be a number: a NaN purse never compares below a price again,
+  // which is what made every trait in the genome free.
+  const refund = evo.cancelIncubation(back, "t_air1");
+  assert.ok(Number.isFinite(refund) && refund >= 0);
+  assert.ok(Number.isFinite(back.dna), "the purse stays a number");
+
+  // A dish naming no trait this build knows is dropped rather than crashing the bench.
+  saved.state.cultures = [{ nodeId: "s_not_a_trait" }, { totalDays: 4 }];
+  const dropped = evo.migrateSave(saved);
+  assert.deepEqual(dropped.cultures, []);
+  assert.equal(dropped.cultureFocus, null);
+});
+
 test("the bench lens picks the dish the protocols tune, and only that one", () => {
   const st = run();
   st.dna = 400;

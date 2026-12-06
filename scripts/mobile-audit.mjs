@@ -463,6 +463,9 @@ async function auditProfile(results, browser, profile, base) {
   page.on("requestfailed", (request) => {
     const url = request.url();
     const reason = request.failure()?.errorText ?? "failed";
+    // A request cancelled when the page goes away (the MapLibre worker at teardown) is the audit
+    // closing the tab, not the build failing.
+    if (reason.includes("ERR_ABORTED")) return;
     // An external host (the satellite tiles, the CDN) failing is the network, not the page: the
     // audit only owns what it serves. Anything same-origin is a broken build.
     if (!url.startsWith(base)) return;

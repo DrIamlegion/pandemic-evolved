@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
+import { groupAwards } from "../src/game/awards.ts";
 
 /**
  * DNA awards on the map: how long they stay, what a thumb gets, and what a held clock means.
@@ -120,6 +121,60 @@ test("clicking banks the award at once, and only once", () => {
   assert.equal(st.dna, purse + bubble.amount);
   assert.equal(sim.popBubble(st, bubble.id), 0, "the second click finds nothing");
   assert.equal(st.dna, purse + bubble.amount);
+});
+
+test("a country holding two awards is one badge that collects both", () => {
+  // Awards spawn per country per day and live for two or three days, so a growing country holds two
+  // routinely. Keyed by region, the map drew only the newest and the older one sat unclickable.
+  const groups = groupAwards([
+    { id: 4, regionId: "usa", amount: 3 },
+    { id: 5, regionId: "brazil", amount: 2 },
+    { id: 6, regionId: "usa", amount: 1 },
+  ]);
+  assert.equal(groups.length, 2, "one badge per country, not one per award");
+  const usa = groups.find((group) => group.regionId === "usa");
+  assert.equal(usa.amount, 4, "the badge shows what the country is holding");
+  assert.deepEqual(usa.ids, [4, 6], "oldest first, so one tap banks both");
+  assert.deepEqual(groups.find((group) => group.regionId === "brazil").ids, [5]);
+  assert.deepEqual(groupAwards([]), [], "an empty plate draws nothing");
+});
+
+test("a live run really does hold two awards in one country", () => {
+  // The grouping above is only worth anything if the state produces the case; this is the run that
+  // did, without a synthetic plate.
+  const st = run();
+  let seen = false;
+  for (let i = 0; i < 120 && st.phase === "playing" && !seen; i++) {
+    sim.stepDay(st);
+    const counts = new Map();
+    for (const bubble of st.bubbles) counts.set(bubble.regionId, (counts.get(bubble.regionId) ?? 0) + 1);
+    seen = [...counts.values()].some((count) => count > 1);
+  }
+  assert.ok(seen, "a growing country holds more than one award at once");
+  assert.ok(groupAwards(st.bubbles).length <= st.bubbles.length);
+});
+
+test("an award that does not fit on the plate is banked, not deleted", () => {
+  const st = run();
+  let guard = 0;
+  while (st.bubbles.length === 0 && guard++ < 60) sim.stepDay(st);
+  // Fill the plate with awards born today: none of them is due this tick, so the only way the purse
+  // grows is an award that was pushed while the plate was already full.
+  st.bubbles = Array.from({ length: sim.BUBBLE.max }, (_, i) => ({
+    id: 10_000 + i,
+    regionId: st.origin,
+    amount: 1,
+    bornAt: 0,
+    bornDay: st.day,
+  }));
+  st.nextDnaAt = 0; // the growth loop awards at least once this tick
+  const earned = st.dnaEarned;
+  sim.stepDay(st);
+  assert.equal(st.bubbles.length, sim.BUBBLE.max, "the plate keeps its width");
+  assert.ok(
+    st.dnaEarned > earned,
+    "the award that could not fit is banked the day the map ran out of room",
+  );
 });
 
 test("a run set down mid-award comes back with the same awards", () => {

@@ -17,6 +17,7 @@ import type { Bulletin } from "./useBulletin";
 export function useIntel(st: GameState | null, bulletin: Bulletin | null): IntelReport | null {
   const [attached, setAttached] = useState<{ id: number; report: IntelReport } | null>(null);
   const cursor = useRef<ReturnType<typeof intelCursor> | null>(null);
+  const owner = useRef(st);
   const lastCall = useRef(0);
   const visible = useRef<number | null>(null);
   visible.current = bulletin?.id ?? null;
@@ -25,6 +26,13 @@ export function useIntel(st: GameState | null, bulletin: Bulletin | null): Intel
 
   useEffect(() => {
     if (!st) return;
+    // A report is attached to a bulletin by news id, and a new run numbers its news from one again,
+    // so a report from the run that just ended would otherwise answer the new run's first story.
+    if (owner.current !== st) {
+      owner.current = st;
+      cursor.current = null;
+      setAttached(null);
+    }
     const prev = cursor.current;
     // The first tick only teaches the cursor where the run already stands.
     if (!prev) {

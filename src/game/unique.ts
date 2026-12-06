@@ -299,6 +299,8 @@ export function advanceUnique(st: GameState, candidates: UniqueCandidates = () =
         const pool = candidates();
         if (pool.length > 0) {
           const pick = pool[roll % pool.length];
+          // The pool the tick hands in already excludes the traits a dish is growing, so a free
+          // symptom can never land on top of a reservation the player paid for.
           st.purchased[pick.id] = true;
           raiseFear(st, DRIFT.peakFear);
           return {

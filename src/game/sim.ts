@@ -936,7 +936,14 @@ export const BUBBLE = {
 
 function pushBubble(st: GameState, regionId: string, amount: number) {
   st.bubbles.push({ id: ++st.seq, regionId, amount, bornAt: performance.now(), bornDay: st.day });
-  if (st.bubbles.length > BUBBLE.max) st.bubbles.shift();
+  if (st.bubbles.length <= BUBBLE.max) return;
+  const evicted = st.bubbles.shift();
+  // The plate's width is a display limit, not a reason to lose an award: a player's overflow is
+  // banked the day the map runs out of room, the same as one that was left to expire. A sweep keeps
+  // the plain drop — its arms were calibrated on that purse, and it has no player to hide an award
+  // from. (Measured: four 150-day player runs overflowed 19 times, so this is the common case on a
+  // wide outbreak rather than a corner.)
+  if (evicted && st.live) grant(st, evicted.amount);
 }
 
 function grant(st: GameState, amount: number) {
@@ -1024,10 +1031,14 @@ function recalcStats(st: GameState) {
  * the two mutation paths cannot drift apart.
  */
 function mutationPool(st: GameState): EvolutionNode[] {
+  // A trait the bench is already growing is not a free mutation's to take: the player paid for that
+  // dish, and handing it over as drift would leave the reservation growing a second copy.
+  const growing = new Set((st.cultures ?? []).map((culture) => culture.nodeId));
   return NODES.filter(
     (n) =>
       n.category === "symptom" &&
       !st.purchased[n.id] &&
+      !growing.has(n.id) &&
       blockedBy(n, st.purchased).length === 0 &&
       (n.requires ?? []).every((id) => st.purchased[id]),
   );
@@ -1157,6 +1168,9 @@ export function startGame(cfg: StartConfig): GameState {
 
 function canBuy(st: GameState, node: EvolutionNode): boolean {
   if (st.phase !== "playing") return false;
+  // A trait the bench is growing is already paid for; buying it outright would charge twice and
+  // leave a dish growing something the genome owns.
+  if ((st.cultures ?? []).some((culture) => culture.nodeId === node.id)) return false;
   if (node.only && node.only !== st.pathogen) return false;
   // A trait the difficulty leaves no time for cannot be bought at all. The rule is data on the
   // trait (`closedOn`), so a trait that closes elsewhere does not need a special case here.
@@ -1246,12 +1260,27 @@ export function refundFor(
 }
 
 /**
+ * Whether a trait currently cannot be devolved because something it unlocks still needs it: a
+ * purchased child, or one still growing on the bench. The bench case is not decorative — the
+ * reservation was paid at the child's own price, so refunding the parent in between would land the
+ * child on a tree without its prerequisite. That is a discount, not a devolution.
+ */
+export function devolveBlocked(st: GameState, nodeId: string): boolean {
+  if (NODES.some((n) => st.purchased[n.id] && (n.requires ?? []).includes(nodeId))) return true;
+  return (st.cultures ?? []).some((culture) => {
+    const node = NODE_BY_ID[culture.nodeId];
+    if (!node) return false;
+    return (node.requires ?? []).includes(nodeId) || (node.requiresAny ?? []).includes(nodeId);
+  });
+}
+
+/**
  * Devolve a trait for a partial refund. Refused while anything still depends on
  * it, so the tree cannot be torn apart underneath itself.
  */
 export function sellNode(st: GameState, nodeId: string): boolean {
   if (st.phase !== "playing" || !st.purchased[nodeId]) return false;
-  if (NODES.some((n) => st.purchased[n.id] && (n.requires ?? []).includes(nodeId))) return false;
+  if (devolveBlocked(st, nodeId)) return false;
   const node = NODE_BY_ID[nodeId];
   if (!node) return false;
   const refund = refundFor(nodeId, st.pathogen, st.purchased, st.taxScope);
@@ -1312,6 +1341,7 @@ export function slotCost(st: GameState): number | null {
 
 /** Buy the next dish. The DNA leaves the purse; the matrix widens for the rest of the run. */
 export function expandIncubator(st: GameState): boolean {
+  if (st.phase !== "playing") return false;
   const cost = slotCost(st);
   if (cost === null || st.dna < cost) return false;
   st.dna -= cost;
@@ -1468,6 +1498,7 @@ export function markCaseRead(st: GameState): boolean {
 
 /** Abandon a culture for half its price back. Its dish frees up the same day. */
 export function cancelIncubation(st: GameState, nodeId?: string): number {
+  if (st.phase !== "playing") return 0;
   const cells = st.cultures ?? [];
   const culture = nodeId ? cells.find((entry) => entry.nodeId === nodeId) : benchCulture(st);
   if (!culture) return 0;
@@ -2337,6 +2368,7 @@ export function stepDay(st: GameState) {
       const pool = mutationPool(st);
       if (pool.length) {
         const pick = pool[Math.floor(rand(st) * pool.length) % pool.length];
+        // The pool already excludes the bench: the lab's reservation is not a free mutation's to take.
         st.purchased[pick.id] = true;
         recalcStats(st);
         pushMilestone(st, `Genetic drift: ${pick.name} appeared without warning.`, "warn");

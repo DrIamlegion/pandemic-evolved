@@ -25,10 +25,19 @@ export function useBulletin(
 ): [Bulletin | null, () => void] {
   const newest = st?.news[0]?.id ?? 0;
   const cursor = useRef(newest);
+  const owner = useRef(st);
   const [bulletin, setBulletin] = useState<Bulletin | null>(null);
 
   useEffect(() => {
     if (!st) return;
+    // A new run is a new desk: the report on screen and the cursor into the old run's news both
+    // belong to the run that ended, and news ids restart from one on the next one.
+    if (owner.current !== st) {
+      owner.current = st;
+      cursor.current = st.news[0]?.id ?? 0;
+      setBulletin(null);
+      return;
+    }
     const next = advanceAnnouncements(st, speed, cursor.current);
     cursor.current = next.cursor;
     if (next.text) setBulletin({ id: newest, text: next.text, day: st.day, topic: next.topic });

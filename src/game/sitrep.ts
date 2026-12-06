@@ -53,7 +53,9 @@ function hotspotOf(st: GameState): { id: string; name: string; infected: number;
  * then the endgame — because "spread faster" is not advice a player can act on.
  */
 function pathogenRep(st: GameState, totals: Totals, hot: ReturnType<typeof hotspotOf>): SitRep {
-  const awards = st.bubbles.length + st.fieldSamples.length;
+  // A save from before either system has no arrays to count; a resumed run should read an empty map,
+  // not throw on the way to the bar.
+  const awards = (st.bubbles?.length ?? 0) + (st.fieldSamples?.length ?? 0);
   const risk = detectionRisk(totals.ever, st.stats.severity, DIFFICULTIES[st.difficulty].detection);
   const line = hot
     ? `${hot.name} burns: ${fmtCount(hot.infected)} ill · alert ${Math.round(hot.alert)}%${

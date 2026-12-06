@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { MapView } from "./components/MapView";
-import type { MapEcho } from "./components/MapView";
+import { echoFor, noEcho, raiseEcho, settleEcho } from "./game/echo";
+import type { EchoState, MapEcho } from "./game/echo";
 import { SidePanel, type LabSelection } from "./components/SidePanel";
 import { StartScreen } from "./components/StartScreen";
 import { TheatreChrome } from "./components/TheatreChrome";
@@ -132,10 +133,16 @@ export default function App() {
   // A fixture is a link under review, not the player's run: it is never written over their save.
   const fixtureRef = useRef(false);
   // The last order, for the map's ripple and its BSL-4 readout. It is view state, not run state: the
-  // simulation already applied the order, and the echo is only the plate saying it saw.
-  const [echo, setEcho] = useState<MapEcho | null>(null);
-  const echoSeq = useRef(0);
+  // simulation already applied the order, and the echo is only the plate saying it saw. It carries
+  // the run it was raised on, so a restart, a resume or a replay cannot draw the old run's order
+  // over the new map — the plate asks `echoFor` for *this* run's echo and gets nothing.
+  const [echoState, setEchoState] = useState<EchoState<GameState>>(noEcho);
+  const echoRef = useRef<EchoState<GameState>>(noEcho);
   const echoTimer = useRef<number | null>(null);
+  const putEcho = (next: EchoState<GameState>) => {
+    echoRef.current = next;
+    setEchoState(next);
+  };
 
   // The door has to be read before the page changes: once the world unmounts, its
   // button is gone and focus has already fallen back to <body>.
@@ -432,6 +439,11 @@ export default function App() {
     fixtureRef.current = false;
     setSelected(cfg.origin);
     setSpeed(1);
+    // The drawer, the terminal and the lab's reading belong to a run: a new one opens clean.
+    setCaseOpen(false);
+    setCovert(null);
+    setLabTrait(null);
+    setPage("world");
     // First run on this browser, and only that one: a dismissed briefing stays dismissed.
     if (!loadBriefing().done) setBriefing(0);
     bump();
@@ -449,6 +461,9 @@ export default function App() {
     setUnlocked([]);
     setSelected(saved.origin);
     setSpeed(0);
+    setCaseOpen(false);
+    setCovert(null);
+    setLabTrait(null);
     if (saved.mode === "cure") setPage("world");
     if (!loadBriefing().done) setBriefing(0);
     bump();
@@ -537,10 +552,19 @@ export default function App() {
    * the next order so two echoes never stack, and on unmount so a closed tab holds no callback.
    */
   const emitEcho = (tone: MapEcho["tone"], regionId: string | null, label: string, detail: string) => {
-    echoSeq.current += 1;
-    setEcho({ id: echoSeq.current, regionId, label, detail, tone });
+    const run = gameRef.current;
+    if (!run) return;
+    const next = raiseEcho(echoRef.current, run, { tone, regionId, label, detail });
+    const echo = next.active;
+    if (!echo) return;
+    putEcho(next);
     if (echoTimer.current !== null) window.clearTimeout(echoTimer.current);
-    echoTimer.current = window.setTimeout(() => setEcho(null), ECHO_MS);
+    // The timeout carries its own id: an older timer that fires late must not clear the echo raised
+    // after it.
+    echoTimer.current = window.setTimeout(() => {
+      const settled = settleEcho(echoRef.current, echo.id);
+      if (settled !== echoRef.current) putEcho(settled);
+    }, ECHO_MS);
   };
 
   useEffect(
@@ -621,7 +645,9 @@ export default function App() {
     const game = gameRef.current;
     if (!game || !game.moves.length) return;
     const moves = [...game.moves];
-    const fresh = startGame({ ...configOf(game), seed: game.seed });
+    // A replay is the player's run played again, so it keeps the player's rules: without `live` its
+    // awards expire on the sweep's one-day clock and its field samples never spawn.
+    const fresh = startGame({ ...configOf(game), seed: game.seed, live: true });
     tuneBubbleLife(fresh);
     gameRef.current = fresh;
     replayRef.current = { moves, cursor: 0 };
@@ -652,6 +678,13 @@ export default function App() {
     setUnlocked([]);
     setSelected(null);
     setSpeed(1);
+    // Everything the last run had open is closed with it: the drawer, the covert terminal, the lab's
+    // reading and the briefing step all name a state a new outbreak does not have.
+    setCaseOpen(false);
+    setCovert(null);
+    setLabTrait(null);
+    setPage("world");
+    setBriefing(null);
     bump();
   };
 
@@ -706,7 +739,7 @@ export default function App() {
       mode="game"
       bubbles={st.bubbles}
       fieldSamples={st.fieldSamples}
-      echo={echo}
+      echo={echoFor(echoState, st)}
       travel={travelFactor(summary.dead / TOTAL_POP)}
       titan={st.titan}
       day={st.day}

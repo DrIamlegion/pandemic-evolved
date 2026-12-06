@@ -20,6 +20,7 @@ import {
 import {
   CONTAMINATION,
   CULTURE_REFUND,
+  devolveBlocked,
   incubationDays,
   isLocked,
   refundFor,
@@ -144,7 +145,8 @@ export function TraitDossier({
     .map((id) => NODE_BY_ID[id]?.name)
     .filter(Boolean);
   const affordable = !owned && !locked && Math.floor(st.dna) >= cost;
-  const hasChildren = NODES.some((n) => st.purchased[n.id] && (n.requires ?? []).includes(node.id));
+  // A purchased child or one still on the bench: the button says so before the click does.
+  const hasChildren = devolveBlocked(st, node.id);
   // The hypothesis on the table: what this trait would do to the body, while it is still unbought.
   const projected = owned ? "" : projectedImpact(node);
 

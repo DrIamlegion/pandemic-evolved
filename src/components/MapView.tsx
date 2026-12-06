@@ -10,6 +10,8 @@ import { REGION_BY_ID } from "../game/regions";
 import { fmtCount } from "../game/format";
 import { everInfected } from "../game/sim";
 import { ROUTES, routeDuration, routeIntensity, routePoints, routeSpan, routeVertices } from "../game/traffic";
+import { groupAwards } from "../game/awards";
+import type { MapEcho } from "../game/echo";
 import type { Bubble, FieldSample, RegionDef, RegionState } from "../game/types";
 
 /**
@@ -61,19 +63,6 @@ export function SampleBody({ amount }: { amount: number }) {
       <b className="bubble-amount">{`+${amount}`}</b>
     </>
   );
-}
-
-/**
- * One action's ripple on the map. The run tells the plate what the player just did; the plate draws
- * it and forgets it, so an echo is never state the simulation has to carry.
- */
-export interface MapEcho {
-  id: number;
-  /** The country the order was aimed at; null for an order that spends on the whole world. */
-  regionId: string | null;
-  label: string;
-  detail: string;
-  tone: "cure" | "ops";
 }
 
 import { cameraTargetFor, focusZoomFor, mapHighlight } from "../mapFocus";
@@ -1549,8 +1538,12 @@ export function MapView({
   const labelIds = Object.keys(REGION_LONLAT).filter(
     (id) => id === selected || id === litRegion || id === origin || zoom >= 1.65,
   );
-  const bubbleByRegion = new Map((bubbles ?? []).map((bubble) => [bubble.regionId, bubble]));
-  const standaloneBubbles = (bubbles ?? []).filter((bubble) => !labelIds.includes(bubble.regionId));
+  // One badge per country: awards spawn per region per day and live for two or three days, so a
+  // country routinely holds two at once. Keyed by region, the newest used to hide the older one
+  // until it expired — visible as one pill and one collectable award where there were two.
+  const awards = groupAwards(bubbles ?? []);
+  const awardByRegion = new Map(awards.map((group) => [group.regionId, group]));
+  const standaloneAwards = awards.filter((group) => !labelIds.includes(group.regionId));
   const hotspots =
     mode === "game" && states
       ? Object.entries(REGION_LONLAT).flatMap(([id, point]) => {
@@ -1653,7 +1646,7 @@ export function MapView({
           const def = REGION_BY_ID[id];
           const point = project(REGION_LONLAT[id]);
           if (!def || !point) return null;
-          const bubble = bubbleByRegion.get(id);
+          const award = awardByRegion.get(id);
           return (
             <div
               key={`label-${id}`}
@@ -1672,16 +1665,16 @@ export function MapView({
               >
                 {def.name}
               </button>
-              {bubble && (
+              {award && (
                 <button
                   type="button"
                   className="map-bubble is-inline"
-                  aria-label={`Collect ${bubble.amount} DNA`}
+                  aria-label={`Collect ${award.amount} DNA`}
                   onMouseEnter={() => setHover(id)}
                   onMouseLeave={() => setHover((current) => (current === id ? null : current))}
-                  onClick={() => onBubbleRef.current?.(bubble.id)}
+                  onClick={() => award.ids.forEach((bubbleId) => onBubbleRef.current?.(bubbleId))}
                 >
-                  <AwardBody amount={bubble.amount} />
+                  <AwardBody amount={award.amount} />
                 </button>
               )}
             </div>
@@ -1709,19 +1702,19 @@ export function MapView({
         })()}
 
         {mode === "game" &&
-          standaloneBubbles.map((bubble) => {
-            const point = REGION_LONLAT[bubble.regionId] ? project(REGION_LONLAT[bubble.regionId]) : null;
+          standaloneAwards.map((award) => {
+            const point = REGION_LONLAT[award.regionId] ? project(REGION_LONLAT[award.regionId]) : null;
             if (!point) return null;
             return (
               <button
-                key={bubble.id}
+                key={award.regionId}
                 type="button"
                 className="map-bubble"
                 style={{ left: point.x, top: point.y }}
-                aria-label={`Collect ${bubble.amount} DNA`}
-                onClick={() => onBubbleRef.current?.(bubble.id)}
+                aria-label={`Collect ${award.amount} DNA`}
+                onClick={() => award.ids.forEach((bubbleId) => onBubbleRef.current?.(bubbleId))}
               >
-                <AwardBody amount={bubble.amount} />
+                <AwardBody amount={award.amount} />
               </button>
             );
           })}

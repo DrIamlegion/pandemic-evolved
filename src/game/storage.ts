@@ -1,7 +1,7 @@
-import { DIFFICULTIES, PATHOGENS } from "./evolution";
-import { REGION_BY_ID } from "./regions";
-import { BUBBLE } from "./sim";
-import type { Culture, GameMode, GameState, PathogenId } from "./types";
+import { DIFFICULTIES, NODE_BY_ID, PATHOGENS, nodeCost } from "./evolution";
+import { REGIONS, REGION_BY_ID } from "./regions";
+import { BUBBLE, INCUBATOR, incubationDays } from "./sim";
+import type { Culture, GameMode, GameState, PathogenId, RegionState } from "./types";
 
 /**
  * What the browser keeps between sessions: one run in progress, and the career record of finished
@@ -45,6 +45,52 @@ export function serializeRun(st: GameState): string {
 const LIST_DEFAULTS = ["fieldSamples", "infiltrations", "labProtocols", "news", "moves", "bubbles", "history", "opEffects"] as const;
 const MAP_DEFAULTS = ["ops", "opUses", "breachDays", "milestoneFlags", "incubated", "purchased"] as const;
 
+/** A number a save can be trusted with, or null. */
+function finite(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * The save's dishes, rebuilt into the current `Culture` shape.
+ *
+ * A v1.3 save held one culture under `incubating`; older and hand-edited saves can hold entries from
+ * shapes this build no longer writes. An entry that still names a trait is repaired — a missing price
+ * is priced at today's cost, missing days at the trait's own clock, a missing total at the days it
+ * has left — and an entry naming no trait this build knows is dropped. Left alone, a missing `paid`
+ * made the cancel refund `NaN` (and `NaN` DNA never compares `< cost` again, so the whole genome was
+ * free from then on), and a missing `daysLeft` made a dish that never landed.
+ */
+function migrateCultures(bag: GameState & Record<string, unknown>, pathogen: PathogenId): Culture[] {
+  const raw = Array.isArray(bag.cultures) ? bag.cultures : bag.incubating ? [bag.incubating] : [];
+  const purchased = (bag.purchased && typeof bag.purchased === "object" ? bag.purchased : {}) as Record<
+    string,
+    true
+  >;
+  const dishes: Culture[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    const nodeId = typeof record.nodeId === "string" ? record.nodeId : null;
+    const node = nodeId ? NODE_BY_ID[nodeId] : undefined;
+    if (!node) continue;
+    const totalDays = Math.max(1, Math.round(finite(record.totalDays) ?? incubationDays(node, pathogen)));
+    const daysLeft = Math.max(0, Math.min(totalDays, Math.round(finite(record.daysLeft) ?? totalDays)));
+    const paid = Math.max(
+      0,
+      Math.round(finite(record.paid) ?? nodeCost(node, pathogen, purchased, "global")),
+    );
+    dishes.push({
+      nodeId: node.id,
+      daysLeft,
+      totalDays,
+      paid,
+      stabilized: record.stabilized === true,
+      titrated: record.titrated === true,
+    });
+  }
+  return dishes;
+}
+
 function migrateState(state: GameState): GameState {
   const bag = state as GameState & Record<string, unknown>;
   for (const key of LIST_DEFAULTS) {
@@ -53,21 +99,35 @@ function migrateState(state: GameState): GameState {
   for (const key of MAP_DEFAULTS) {
     if (!bag[key] || typeof bag[key] !== "object" || Array.isArray(bag[key])) bag[key] = {};
   }
-  // v1.4 widened the bench from one dish to a matrix: an old save's single culture becomes the
-  // first dish of the wider one, so a resumed run loses neither its reservation nor its days left.
-  if (!Array.isArray(bag.cultures)) {
-    bag.cultures = bag.incubating ? [bag.incubating as Culture] : [];
-  }
+  // v1.4 widened the bench from one dish to a matrix: an old save's single culture becomes a dish of
+  // the wider bench rather than a reservation the build cannot see.
+  bag.cultures = migrateCultures(bag, state.pathogen);
   delete bag.incubating;
-  if (typeof bag.incubatorUpgrades !== "number" || !Number.isFinite(bag.incubatorUpgrades)) {
-    bag.incubatorUpgrades = 0;
-  }
-  if (bag.cultureFocus === undefined) bag.cultureFocus = null;
+  const upgrades = finite(bag.incubatorUpgrades) ?? 0;
+  bag.incubatorUpgrades = Math.max(0, Math.min(INCUBATOR.max - INCUBATOR.base, Math.round(upgrades)));
+  const focus = typeof bag.cultureFocus === "string" ? bag.cultureFocus : null;
+  const dishes = bag.cultures as Culture[];
+  bag.cultureFocus = focus && dishes.some((culture) => culture.nodeId === focus) ? focus : (dishes[0]?.nodeId ?? null);
   // The bubble clock is part of the run, not of the device it is opened on.
   if (typeof bag.bubbleLife !== "number" || !Number.isFinite(bag.bubbleLife)) {
     bag.bubbleLife = BUBBLE.lifeDays;
   }
+  // A save can predate a system that counts. Left undefined, `caseUnread += 1` on the next landing
+  // is NaN, and the lab's badge prints a number that is not one.
+  if (typeof bag.caseUnread !== "number" || !Number.isFinite(bag.caseUnread) || bag.caseUnread < 0) {
+    bag.caseUnread = 0;
+  }
+  if (!bag.lastCulture || typeof bag.lastCulture !== "object") bag.lastCulture = null;
+  // A saved run is a player's run. Without this, a save written before the flag existed would be
+  // resumed on the sweeps' one-day award clock and would never scatter a field sample — exactly the
+  // v1.4 loss the longer window was added to stop.
+  if (typeof bag.live !== "boolean") bag.live = true;
   return state;
+}
+
+/** A finite, non-negative number: the shape every purse and clock has to arrive in. */
+function money(value: unknown): boolean {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 function isPlayable(value: unknown): value is GameState {
@@ -80,6 +140,17 @@ function isPlayable(value: unknown): value is GameState {
   if (!st.regions || typeof st.regions !== "object") return false;
   if (typeof st.origin !== "string" || !(st.origin in REGION_BY_ID)) return false;
   if (typeof st.rng !== "number" || !Number.isFinite(st.rng)) return false;
+  // The purses and the cure clock are the numbers every price comparison reads. A corrupted save
+  // that arrives with `dna: null` compares below every cost (`null < 5`), so it is refused here
+  // rather than resumed into a free genome; the same goes for a region whose buckets are not
+  // numbers, which would spread NaN through the whole map on the first tick.
+  if (!money(st.dna) || !money(st.budget) || !money(st.credits)) return false;
+  if (typeof st.cure !== "number" || !Number.isFinite(st.cure)) return false;
+  for (const def of REGIONS) {
+    const region = st.regions[def.id] as Partial<RegionState> | undefined;
+    if (!region) return false;
+    if (!money(region.infected) || !money(region.dead) || !money(region.immune)) return false;
+  }
   return true;
 }
 
