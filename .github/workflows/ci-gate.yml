@@ -9,8 +9,10 @@ name: CI gate
 # A `pull_request` run gets a read-only token and no secrets, and the price — a fork's first PR needs
 # a maintainer's approval before Actions starts — is the right price.
 #
-# This workflow can only report; requiring it is a repository setting. Settings → Branches → main →
-# "Require status checks to pass before merging" → add `CI gate / gate`.
+# The workflow can only report; the requirement lives on the branch. Ubuntu runs the gate now:
+# Settings → Branches → main → "Require status checks to pass before merging" → `CI gate / gate`,
+# with "Do not allow bypassing the above settings" on, so a direct push that skips the gate is
+# refused as well as a merge. Turning that off is the one-line way to let an owner hotfix through.
 
 on:
   pull_request:
