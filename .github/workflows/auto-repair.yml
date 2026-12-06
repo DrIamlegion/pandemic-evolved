@@ -83,8 +83,11 @@ jobs:
           set -euo pipefail
           # Ids below are from opencode's own registry (models.dev); an id it does not know fails
           # the run with `Model unavailable`, which is how the first dry run found this list wrong.
+          # The Gemini default is Flash because the Pro models sit behind a paid tier: a free key
+          # answers `Rate limit exceeded … limit: 0 input tokens per minute on Free Tier` for
+          # `gemini-pro-latest`. A paid key should pin `AUTO_REPAIR_MODEL=google/gemini-pro-latest`.
           if [ -n "${GEMINI_API_KEY:-}" ]; then
-            provider=gemini; model="google/gemini-pro-latest"
+            provider=gemini; model="google/gemini-2.5-flash"
           elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
             provider=anthropic; model="anthropic/claude-sonnet-5-5"
           elif [ -n "${OPENAI_API_KEY:-}" ]; then
@@ -144,9 +147,11 @@ jobs:
         env:
           MODEL: ${{ steps.provider.outputs.model }}
         run: |
-          set -euo pipefail
+          set -o pipefail
           export OPENCODE_CONFIG_CONTENT='{"share":"disabled"}'
-          opencode run --standalone ${MODEL:+--model "$MODEL"} "Reply with exactly: OK"
+          # The log is kept so the failure comment can quote the provider's own words — a quota
+          # error and a wrong key read the same without it.
+          opencode run --standalone ${MODEL:+--model "$MODEL"} "Reply with exactly: OK" 2>&1 | tee smoke.log
           echo "auto-repair: ${MODEL} answered"
 
       # Every issue the fuzzer files carries a replay line — a simulation seed or a thrasher
@@ -291,13 +296,22 @@ jobs:
         if: (failure() || cancelled()) && steps.provider.outputs.provider != 'none'
         run: |
           set -euo pipefail
-          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file - <<BODY
-          <!-- auto-repair:failure -->
-          **The automated repair did not finish.** No pull request was opened from this run.
-          If it was cancelled, the step hit its 25-minute budget.
-
-          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
-
-          Assign **@copilot** to this issue to have the coding agent try it, or fix it by hand.
-          BODY
+          comment=/tmp/auto-repair-failure.md
+          {
+            echo '<!-- auto-repair:failure -->'
+            echo '**The automated repair did not finish.** No pull request was opened from this run.'
+            echo 'If it was cancelled, a step hit its time budget.'
+            echo
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            if [ -s smoke.log ]; then
+              echo
+              echo 'What the agent last said:'
+              echo '```'
+              tail -n 10 smoke.log
+              echo '```'
+            fi
+            echo
+            echo 'Assign **@copilot** to this issue to have the coding agent try it, or fix it by hand.'
+          } > "$comment"
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$comment"
           echo "auto-repair: reported the failure on #${ISSUE}"
