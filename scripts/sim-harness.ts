@@ -29,5 +29,7 @@ export { dailyLabel, dailyPlan } from "../src/game/daily";
 export { geneEffects } from "../src/game/genes";
 export { REGIONS as REGIONS_LIST, TOTAL_POP as REGIONS_TOTAL_POP } from "../src/game/regions";
 export { scenarioFx } from "../src/game/scenarios";
-export { loadProgress, recordWin } from "../src/game/progress";
+export { loadProgress, medalCount, medalKey, recordWin } from "../src/game/progress";
 export { sitrep } from "../src/game/sitrep";
+export { titanDebrief, titanIntercept } from "../src/game/titanBrief";
+export { finalActStatus, worldEpilogue } from "../src/game/finalAct";

@@ -13,6 +13,8 @@ import { FieldManualModal } from "./components/FieldManualModal";
 import { BugReportModal } from "./components/BugReportModal";
 import { TutorialCard } from "./components/TutorialCard";
 import { RotateHint } from "./components/RotateHint";
+import { HelpTip } from "./components/HelpTip";
+import { titanIntercept } from "./game/titanBrief";
 import { backBriefing, loadBriefing, nextBriefing, saveBriefing } from "./game/tutorial";
 import { DISCORD_INVITE_URL } from "./config";
 import { browserSummary } from "./bugReport";
@@ -767,6 +769,7 @@ export default function App() {
   const threat =
     deadShare > 0.5 ? "EXTINCTION" : deadShare > 0.2 ? "CRITICAL" : deadShare > 0.05 ? "ELEVATED" : "LOW";
   const sysTone = deadShare > 0.2 ? " crit" : deadShare > 0.05 ? " warn" : "";
+  const rivalAlert = titanIntercept(st);
 
   const mapView = (
     <MapView
@@ -1110,6 +1113,12 @@ export default function App() {
               SYS · ALERT <b>{Math.round(alertAvg)}%</b> · THREAT <b>{threat}</b>
             </span>
           </div>
+          {rivalAlert && (
+            <HelpTip className={`titan-intercept is-${rivalAlert.tone}`} text={rivalAlert.detail}>
+              <span className="ti-kicker">{rivalAlert.rival}</span>
+              <span className="ti-line">{rivalAlert.headline}</span>
+            </HelpTip>
+          )}
           <NewsReport
             bulletin={bulletin}
             intel={intel}

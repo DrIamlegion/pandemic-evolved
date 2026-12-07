@@ -14,8 +14,11 @@ import { REGIONS, REGION_BY_ID } from "../game/regions";
 import { dailyLabel, dailyPlan } from "../game/daily";
 import type { DailyPlan } from "../game/daily";
 import {
+  TOTAL_MEDALS,
   difficultyUnlocked,
   loadProgress,
+  medalCount,
+  medalKey,
   pathogenUnlocked,
   scenarioUnlocked,
 } from "../game/progress";
@@ -102,6 +105,8 @@ export function StartScreen({
   // exactly the one the tab last wrote. The career record is read with it for the service strip.
   const [saved, setSaved] = useState<GameState | null>(() => loadRun());
   const [career] = useState(() => loadCareer());
+  const [masteryOpen, setMasteryOpen] = useState(false);
+  const earnedMedals = medalCount(progress);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   // Arriving here from "New outbreak" would otherwise drop focus on the body;
@@ -335,6 +340,61 @@ export function StartScreen({
               </span>
             </div>
           )}
+
+          {/* BSL-4 Mastery Dossier: gives every player a concrete 18-medal finish line across
+              both chairs (Pathogen & Cure), all three pathogens, and all three difficulties. */}
+          <div className="mastery-box">
+            <button
+              type="button"
+              className="mastery-toggle"
+              aria-expanded={masteryOpen}
+              onClick={() => setMasteryOpen((open) => !open)}
+            >
+              <span className="mastery-kicker">BSL-4 MASTERY</span>
+              <span className="mastery-count">
+                <b>{earnedMedals}</b> / {TOTAL_MEDALS} MEDALS
+              </span>
+              <span className="mastery-caret" aria-hidden="true">
+                {masteryOpen ? "▴" : "▾"}
+              </span>
+            </button>
+            {masteryOpen && (
+              <div className="mastery-grid" role="region" aria-label="Mastery completion grid">
+                {(["pathogen", "cure"] as GameMode[]).map((chair) => (
+                  <div key={chair} className="mastery-chair">
+                    <div className={`mastery-chair-title is-${chair}`}>
+                      {chair === "pathogen" ? "OUTBREAK CHAIR" : "RESPONSE CHAIR"}
+                    </div>
+                    <div className="mastery-table">
+                      <span className="mt-head" />
+                      {DIFFICULTY_ORDER.map((d) => (
+                        <span key={d} className="mt-head">
+                          {DIFFICULTIES[d].name.slice(0, 3).toUpperCase()}
+                        </span>
+                      ))}
+                      {PATHOGEN_ORDER.map((p) => (
+                        <div key={p} className="mt-row">
+                          <span className="mt-label">{PATHOGENS[p].name}</span>
+                          {DIFFICULTY_ORDER.map((d) => {
+                            const has = Boolean(progress.medals[medalKey(chair, p, d)]);
+                            return (
+                              <span
+                                key={d}
+                                className={`mt-cell${has ? ` is-earned is-${chair}` : ""}`}
+                                title={`${chair === "pathogen" ? "Pathogen" : "Cure"} · ${PATHOGENS[p].name} · ${DIFFICULTIES[d].name}: ${has ? "Completed" : "Not completed"}`}
+                              >
+                                {has ? "★" : "·"}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="field">
             <label className="field-label" htmlFor="strain">

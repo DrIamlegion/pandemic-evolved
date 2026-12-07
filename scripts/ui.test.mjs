@@ -804,3 +804,9 @@ test("status rail bars expose on-demand floating help tooltips in both chairs", 
     "research capacity tooltip explains the mechanic",
   );
 });
+
+test("start screen includes the BSL-4 Mastery Dossier toggle", () => {
+  const html = ui.renderStart();
+  assert.ok(html.includes("BSL-4 MASTERY"), "mastery dossier header is rendered");
+  assert.ok(html.includes("/ 18 MEDALS"), "shows total medal goal across both chairs");
+});

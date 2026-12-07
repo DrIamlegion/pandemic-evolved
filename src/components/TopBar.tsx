@@ -4,6 +4,7 @@ import type { GameState } from "../game/types";
 import { detectionRisk } from "../game/sim";
 import { DISCORD_INVITE_URL } from "../config";
 import { sitrep } from "../game/sitrep";
+import { finalActStatus } from "../game/finalAct";
 import { AudioToggle } from "./AudioToggle";
 import { BrandLogo } from "./BrandLogo";
 import { DnaHelix } from "./DnaHelix";
@@ -52,6 +53,7 @@ export function TopBar({
   const curePct = detected ? Math.min(100, st.cure) : Math.min(100, risk * 100);
   const cureText = detected ? `${st.cure.toFixed(1)}%` : `${Math.round(risk * 100)}%`;
   const rep = sitrep(st, totals);
+  const finalAct = finalActStatus(st, totals);
 
   return (
     <header className="hud">
@@ -241,11 +243,17 @@ export function TopBar({
 
       {/* One line, both chairs: where it is worst and what to do next. It sits under the readouts
           rather than in them, so the bar keeps one row of numbers and one row of direction. */}
-      <p className={`hud-sitrep is-${rep.chair}`} role="status" title={`${rep.line} — ${rep.objective}`}>
-        <span className="hud-sitrep-tag">SITREP</span>
-        <span className="hud-sitrep-line">{rep.line}</span>
+      <div className={`hud-sitrep is-${rep.chair}${finalAct ? ` is-final-${finalAct.tone}` : ""}`} role="status" title={`${rep.line} — ${rep.objective}`}>
+        {finalAct ? (
+          <HelpTip className={`final-act-chip is-${finalAct.tone}`} text={finalAct.detail}>
+            {finalAct.phaseLabel}
+          </HelpTip>
+        ) : (
+          <span className="hud-sitrep-tag">SITREP</span>
+        )}
+        <span className="hud-sitrep-line">{finalAct ? `${finalAct.headline} · ${rep.line}` : rep.line}</span>
         <span className="hud-sitrep-next">{rep.objective}</span>
-      </p>
+      </div>
     </header>
   );
 }

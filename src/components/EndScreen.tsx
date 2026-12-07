@@ -11,6 +11,8 @@ import type { GameState } from "../game/types";
 import { Sparklines } from "./Sparklines";
 import { BrandLogo } from "./BrandLogo";
 import { caseFile } from "../game/casefile";
+import { worldEpilogue } from "../game/finalAct";
+import { titanDebrief } from "../game/titanBrief";
 import { runSummaryLine } from "../game/storage";
 import { DISCORD_BUG_CHANNEL } from "../config";
 import { runSummaryMarkdown } from "../bugReport";
@@ -119,6 +121,8 @@ export function EndScreen({
   // The casefile in one line: the same pure read of the run the drawer makes, so a finished run
   // reports exactly the evidence the player gathered. The world's chair has no casefile.
   const caseInfo = caseFile(st);
+  const epilogue = worldEpilogue(st, totals);
+  const aiDebrief = titanDebrief(st);
   // The highest rung the institutions reached, so the post-mortem can name how far the file escalated.
   const ciLevel = caseInfo.countermeasures.some((c) => c.level === "LOCKDOWN")
     ? "LOCKDOWN"
@@ -229,6 +233,14 @@ export function EndScreen({
               : `${st.diseaseName} was cured on ${gameDate(st.day)}. The world remembers, and rebuilds.`}
         </p>
 
+        <section className={`end-epilogue is-${epilogue.tone}`} aria-label="World epilogue">
+          <div className="ee-head">
+            <span className="ee-kicker">WORLD EPILOGUE</span>
+            <span className={`ee-verdict is-${epilogue.tone}`}>{epilogue.verdict}</span>
+          </div>
+          <p className="ee-narrative">{epilogue.narrative}</p>
+        </section>
+
         <div className="end-stats">
           <div>
             <span>Days survived</span>
@@ -293,6 +305,22 @@ export function EndScreen({
                   {caseInfo.countermeasures[0]?.name ?? "institutions nominal"}
                 </i>
               </div>
+            </div>
+          </section>
+        )}
+
+        {aiDebrief && (
+          <section className="end-titan" aria-label="Titan AI debrief">
+            <div className="et-head">
+              <span className="et-kicker">RIVAL DEBRIEF // {aiDebrief.rival.toUpperCase()}</span>
+              <span className="et-pattern">
+                PROFILE: <b>{aiDebrief.patternLabel.toUpperCase()}</b>
+                {aiDebrief.confidencePct > 0 && ` (${aiDebrief.confidencePct}%)`}
+              </span>
+            </div>
+            <p className="et-summary">{aiDebrief.summary}</p>
+            <div className="et-move">
+              LAST COUNTER-PLAY: <b>{aiDebrief.lastMove}</b>
             </div>
           </section>
         )}
