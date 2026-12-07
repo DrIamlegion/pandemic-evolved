@@ -1,8 +1,15 @@
 import { TOTAL_POP } from "./regions";
 import { totals } from "./sim";
-import type { DifficultyId, GameState, PathogenId, ScenarioId } from "./types";
+import type { DifficultyId, GameMode, GameState, PathogenId, ScenarioId } from "./types";
 
 const KEY = "pandemic.progress.v1";
+
+/** Stable key for a mastery medal cell: chair × pathogen × difficulty. */
+export function medalKey(mode: GameMode, pathogen: PathogenId, difficulty: DifficultyId): string {
+  return `${mode}:${pathogen}:${difficulty}`;
+}
+
+export const TOTAL_MEDALS = 18;
 
 export interface Progress {
   wins: number;
@@ -14,12 +21,21 @@ export interface Progress {
   scenarios: boolean;
   /** Best run per seed, so a challenge link can show a personal target. */
   best: Record<string, { deadPct: number; day: number }>;
+  /** Mastery medals earned per `${mode}:${pathogen}:${difficulty}` cell. */
+  medals: Record<string, true>;
 }
 
-const EMPTY: Progress = { wins: 0, pathogens: ["bacteria"], brutal: false, scenarios: false, best: {} };
+const EMPTY: Progress = {
+  wins: 0,
+  pathogens: ["bacteria"],
+  brutal: false,
+  scenarios: false,
+  best: {},
+  medals: {},
+};
 
 export function emptyProgress(): Progress {
-  return { ...EMPTY, pathogens: [...EMPTY.pathogens], best: {} };
+  return { ...EMPTY, pathogens: [...EMPTY.pathogens], best: {}, medals: {} };
 }
 
 export function loadProgress(): Progress {
@@ -34,6 +50,7 @@ export function loadProgress(): Progress {
       brutal: Boolean(parsed.brutal),
       scenarios: Boolean(parsed.scenarios),
       best: parsed.best && typeof parsed.best === "object" ? parsed.best : {},
+      medals: parsed.medals && typeof parsed.medals === "object" ? parsed.medals : {},
     };
   } catch {
     return emptyProgress();
@@ -103,6 +120,15 @@ export function recordWin(st: GameState): { progress: Progress; unlocked: string
     }
   }
 
+  const mKey = medalKey(st.mode, st.pathogen, st.difficulty);
+  if (!progress.medals[mKey]) {
+    progress.medals = { ...progress.medals, [mKey]: true };
+  }
+
   saveProgress(progress);
   return { progress, unlocked };
+}
+
+export function medalCount(p: Progress): number {
+  return Object.keys(p.medals ?? {}).length;
 }

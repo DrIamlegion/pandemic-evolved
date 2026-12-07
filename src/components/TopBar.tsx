@@ -4,9 +4,12 @@ import type { GameState } from "../game/types";
 import { detectionRisk } from "../game/sim";
 import { DISCORD_INVITE_URL } from "../config";
 import { sitrep } from "../game/sitrep";
+import { finalActStatus } from "../game/finalAct";
 import { AudioToggle } from "./AudioToggle";
 import { BrandLogo } from "./BrandLogo";
 import { DnaHelix } from "./DnaHelix";
+import { HelpTip } from "./HelpTip";
+import { READOUT_HELP } from "./readoutHelp";
 import type { Totals } from "../game/sim";
 
 interface Props {
@@ -22,6 +25,8 @@ interface Props {
   onTutorial?: () => void;
   /** The field report, the card the chrome's REPORT BUG chip opens. */
   onBugReport?: () => void;
+  /** Collect all pending map DNA awards and field samples in one click. */
+  onBankAllDna?: () => void;
 }
 
 const SPEED_TITLES = ["Pause (space)", "Normal speed", "Fast", "Fastest"];
@@ -42,6 +47,7 @@ export function TopBar({
   onFieldManual,
   onTutorial,
   onBugReport,
+  onBankAllDna,
 }: Props) {
   const pathogen = PATHOGENS[st.pathogen];
   const difficulty = DIFFICULTIES[st.difficulty];
@@ -50,6 +56,12 @@ export function TopBar({
   const curePct = detected ? Math.min(100, st.cure) : Math.min(100, risk * 100);
   const cureText = detected ? `${st.cure.toFixed(1)}%` : `${Math.round(risk * 100)}%`;
   const rep = sitrep(st, totals);
+  const finalAct = finalActStatus(st, totals);
+  const pendingDna =
+    st.mode === "pathogen"
+      ? st.bubbles.reduce((s, b) => s + b.amount, 0) +
+        st.fieldSamples.reduce((s, f) => s + f.dna, 0)
+      : 0;
 
   return (
     <header className="hud">
@@ -132,9 +144,9 @@ export function TopBar({
 
       {/* The world's chair spends money instead of DNA, so the currency readout follows the side. */}
       <div className="hud-stats">
-        <div
+        <HelpTip
           className="hud-stat hud-stat-currency"
-          title={st.mode === "cure" ? "Millions available for the response" : "DNA strands available to evolve"}
+          text={st.mode === "cure" ? READOUT_HELP.funds : READOUT_HELP.dna}
         >
           {/* The helix is the label. A `DNA` heading over a helix and its number names the resource
               twice in a cell that has room for one; money keeps a heading because it has no glyph. */}
@@ -152,7 +164,7 @@ export function TopBar({
               </>
             )}
           </span>
-        </div>
+        </HelpTip>
 
         <div className="hud-stat">
           <span className="hud-label">DAY</span>
@@ -163,23 +175,20 @@ export function TopBar({
           </span>
         </div>
 
-        <div className="hud-stat">
+        <HelpTip className="hud-stat" text={READOUT_HELP.infected}>
           <span className="hud-label">INFECTED</span>
           <span className="hud-value hud-infected">{fmtCount(totals.infected)}</span>
-        </div>
+        </HelpTip>
 
-        <div className="hud-stat">
+        <HelpTip className="hud-stat" text={READOUT_HELP.dead}>
           <span className="hud-label">DEAD</span>
           <span className="hud-value hud-dead">{fmtCount(totals.dead)}</span>
-        </div>
+        </HelpTip>
 
-        <div
+        <HelpTip
           className="hud-stat hud-stat-cure"
-          title={
-            detected
-              ? "Global cure progress"
-              : "Detection: severity 10+ with 60K cases, or 20M cases, whichever comes first"
-          }
+          align="right"
+          text={detected ? READOUT_HELP.cure : READOUT_HELP.detection}
         >
           <span className="hud-label">{detected ? "CURE PROGRESS" : "DETECTION"}</span>
           <span className={`hud-value${detected ? "" : " risk"}`}>{cureText}</span>
@@ -189,7 +198,7 @@ export function TopBar({
               style={{ width: `${curePct}%` }}
             />
           </span>
-        </div>
+        </HelpTip>
       </div>
 
       <div className="hud-groups">
@@ -203,9 +212,10 @@ export function TopBar({
                 className={`hud-chip speed-btn${speed === s ? " active" : ""}`}
                 onClick={() => onSpeed(s)}
                 title={SPEED_TITLES[s]}
+                aria-label={SPEED_TITLES[s]}
                 aria-pressed={speed === s}
               >
-                {s}
+                {s === 0 ? "❚❚" : `×${s}`}
               </button>
             ))}
           </div>
@@ -241,11 +251,28 @@ export function TopBar({
 
       {/* One line, both chairs: where it is worst and what to do next. It sits under the readouts
           rather than in them, so the bar keeps one row of numbers and one row of direction. */}
-      <p className={`hud-sitrep is-${rep.chair}`} role="status" title={`${rep.line} — ${rep.objective}`}>
-        <span className="hud-sitrep-tag">SITREP</span>
-        <span className="hud-sitrep-line">{rep.line}</span>
-        <span className="hud-sitrep-next">{rep.objective}</span>
-      </p>
+      <div className={`hud-sitrep is-${rep.chair}${finalAct ? ` is-final-${finalAct.tone}` : ""}`} role="status" title={`${rep.line} — ${rep.objective}`}>
+        {finalAct ? (
+          <HelpTip className={`final-act-chip is-${finalAct.tone}`} text={finalAct.detail}>
+            {finalAct.phaseLabel}
+          </HelpTip>
+        ) : (
+          <span className="hud-sitrep-tag">SITREP</span>
+        )}
+        <span className="hud-sitrep-line">{finalAct ? `${finalAct.headline} · ${rep.line}` : rep.line}</span>
+        {pendingDna > 0 && onBankAllDna ? (
+          <button
+            type="button"
+            className="bank-all-btn"
+            onClick={onBankAllDna}
+            title="Collect every DNA award and field sample on the map (B)"
+          >
+            BANK ALL +{pendingDna} DNA [B]
+          </button>
+        ) : (
+          <span className="hud-sitrep-next">{rep.objective}</span>
+        )}
+      </div>
     </header>
   );
 }

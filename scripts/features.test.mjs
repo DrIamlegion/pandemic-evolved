@@ -261,6 +261,91 @@ test("cure-mode progression rewards cure wins and ignores cure defeats", () => {
   assert.ok(onWin.unlocked.includes("virus"), "a cure win unlocks the next pathogen");
   assert.ok(onWin.unlocked.includes("brutal"));
   assert.equal(onWin.progress.wins, 1);
+  assert.equal(sim.medalCount(onWin.progress), 1, "a win records its mastery medal");
+  assert.equal(onWin.progress.medals[sim.medalKey("cure", "bacteria", "normal")], true);
+});
+
+test("finalActStatus triggers on cure sprint and worldEpilogue distinguishes endemic vs eradication", () => {
+  const st = sim.startGame({ ...BASE, mode: "cure", difficulty: "normal" });
+  assert.equal(sim.finalActStatus(st, sim.totals(st)), null, "opening day is not final act");
+
+  st.cure = 80;
+  const act = sim.finalActStatus(st, sim.totals(st));
+  assert.ok(act, "cure >= 75 enters Final Act");
+  assert.equal(act.tone, "cure");
+  assert.match(act.phaseLabel, /FINAL ACT/);
+
+  st.phase = "lost";
+  st.ending = "cure";
+  for (const r of Object.values(st.regions)) r.dormantReservoir = 0;
+  const erad = sim.worldEpilogue(st, sim.totals(st));
+  assert.equal(erad.verdict, "TOTAL ERADICATION");
+  assert.equal(erad.survivingReservoirs, 0);
+
+  st.regions.usa.dormantReservoir = 40;
+  const endemic = sim.worldEpilogue(st, sim.totals(st));
+  assert.equal(endemic.verdict, "ENDEMIC EQUILIBRIUM");
+  assert.equal(endemic.survivingReservoirs, 1);
+});
+
+test("titanIntercept prioritizes active bait traps and titanDebrief summarizes opponent profile", () => {
+  const st = sim.startGame({ ...BASE, titan: true, difficulty: "normal" });
+  assert.equal(sim.titanIntercept(st), null, "quiet titan produces no intercept");
+
+  st.titan.dominant = "stealth";
+  st.titan.confidence = 0.62;
+  const read = sim.titanIntercept(st);
+  assert.ok(read && read.tone === "read");
+  assert.match(read.headline, /STEALTH SPREAD/);
+
+  st.titan.trap = { region: "japan", closesOn: 12 };
+  st.day = 11;
+  const trap = sim.titanIntercept(st);
+  assert.ok(trap && trap.tone === "trap", "active trap takes priority over pattern read");
+  assert.match(trap.headline, /JAPAN/);
+
+  const debrief = sim.titanDebrief(st);
+  assert.ok(debrief);
+  assert.equal(debrief.rival, "Titan Director");
+  assert.equal(debrief.patternLabel, "Stealth Spread");
+});
+
+test("crisis dilemmas trigger only on live runs, resolve once, and apply exact trade-offs", () => {
+  const sweepRun = sim.startGame({ ...BASE, live: false });
+  sweepRun.detectedDay = 10;
+  sweepRun.cure = 25;
+  assert.equal(
+    sim.nextDilemma(sweepRun, sim.totals(sweepRun), new Set()),
+    null,
+    "non-live balance runs must never trigger dilemmas",
+  );
+
+  const liveRun = sim.startGame({ ...BASE, live: true });
+  liveRun.detectedDay = 10;
+  liveRun.cure = 25;
+  const resolved = new Set();
+  const first = sim.nextDilemma(liveRun, sim.totals(liveRun), resolved);
+  assert.ok(first && first.id === "global-summit");
+
+  const dnaBefore = liveRun.dna;
+  const echo = sim.resolveDilemma(liveRun, first.id, "b");
+  assert.ok(echo && echo.includes("+8 DNA"));
+  assert.equal(liveRun.dna, dnaBefore + 8);
+  resolved.add(first.id);
+  assert.equal(
+    sim.nextDilemma(liveRun, sim.totals(liveRun), resolved),
+    null,
+    "resolved dilemma does not re-trigger",
+  );
+
+  const cureRun = sim.startGame({ ...BASE, mode: "cure", live: true });
+  cureRun.cure = 78;
+  cureRun.regions.usa.dormantReservoir = 40;
+  const cureResolved = new Set(["fast-track-trial", "emergency-relief"]);
+  const finalDilemma = sim.nextDilemma(cureRun, sim.totals(cureRun), cureResolved);
+  assert.ok(finalDilemma && finalDilemma.id === "final-rollout-protocol");
+  sim.resolveDilemma(cureRun, finalDilemma.id, "b");
+  assert.equal(cureRun.regions.usa.dormantReservoir, 15, "reservoir sweep cuts dormant pockets by 25");
 });
 
 test("cure sitrep never recommends a lever the current budget cannot buy", () => {

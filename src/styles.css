@@ -9659,6 +9659,61 @@ button {
   pointer-events: none;
 }
 
+.map-tip.is-below {
+  transform: translate(-50%, 0);
+}
+
+/* Keep collectable DNA bubbles and field samples visually above hover tooltips */
+.map-bubble,
+.map-sample {
+  z-index: 7;
+}
+
+/* Generous invisible hitbox halo around every DNA bubble and field sample so near-clicks
+   always register cleanly without pixel-hunting between country borders. */
+.map-bubble::after,
+.map-sample::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border-radius: 999px;
+}
+
+/* Lock pickups rock-steady under the pointer on hover (no pulsing/jittering away). */
+.map-bubble:hover,
+.map-sample:hover {
+  animation-play-state: paused;
+  transform: translate(-50%, -50%) scale(1.1);
+  border-color: var(--dna);
+  box-shadow: 0 0 0 2px rgba(224, 130, 68, 0.35);
+}
+
+.bank-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--dna);
+  border-radius: 4px;
+  background: rgba(224, 130, 68, 0.18);
+  color: var(--dna);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.bank-all-btn:hover,
+.bank-all-btn:focus-visible {
+  background: var(--dna);
+  color: #101317;
+  outline: none;
+}
+
 .map-tip-name {
   color: #f0f4f8;
   font: 600 11px/1.3 ui-sans-serif, system-ui, sans-serif;
@@ -14770,4 +14825,855 @@ a.start-manual {
   margin: 0;
   font: 500 12px/1.55 var(--mono);
   color: var(--muted);
+}
+
+/* ============================================================ first-60-seconds onboarding */
+
+.quick-launch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quick-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 14px;
+  border: 1px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--dna);
+  color: #101317;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.quick-start-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.quick-start-btn:focus-visible {
+  outline: 2px solid var(--holo);
+  outline-offset: 2px;
+}
+
+.quick-start-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quick-start-btn.is-cure {
+  border-color: var(--holo);
+  background: var(--holo);
+  color: #101317;
+}
+
+.quick-start-play {
+  font-size: 11px;
+}
+
+.quick-start-sub {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(16, 19, 23, 0.22);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.origin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.origin-chip {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--t2);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.origin-chip:hover {
+  border-color: var(--dna);
+  color: var(--t1);
+}
+
+.origin-chip.active {
+  border-color: var(--dna);
+  background: rgba(224, 130, 68, 0.16);
+  color: var(--t1);
+}
+
+.origin-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+}
+
+.origin-hint.is-prompt {
+  border-color: rgba(224, 130, 68, 0.55);
+  color: var(--t1);
+  background: rgba(23, 28, 34, 0.94);
+}
+
+.origin-hint.is-picked {
+  border-color: rgba(224, 130, 68, 0.7);
+  background: rgba(23, 28, 34, 0.96);
+  color: var(--t1);
+  padding: 6px 8px 6px 14px;
+}
+
+.origin-go-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1px solid var(--dna);
+  border-radius: 4px;
+  background: var(--dna);
+  color: #101317;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.origin-go-btn.is-cure {
+  border-color: var(--holo);
+  background: var(--holo);
+}
+
+.origin-go-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.paused-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  border-color: var(--dna);
+  background: rgba(23, 28, 34, 0.95);
+  color: var(--dna);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.paused-badge:hover {
+  background: var(--dna);
+  color: #101317;
+}
+
+.paused-badge:focus-visible {
+  outline: 2px solid var(--holo);
+  outline-offset: 2px;
+}
+
+/* Visually quiet secondary chrome links so vitals and speed controls lead the top bar. */
+.hud-brand-row .hud-brand-link {
+  opacity: 0.78;
+}
+
+.hud-brand-row .hud-brand-link:hover,
+.hud-brand-row .hud-brand-link:focus-visible {
+  opacity: 1;
+}
+
+/* Day-1 Mission Guide card in the Actions rail */
+.first-steps {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(224, 130, 68, 0.42);
+  border-left: 3px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+
+.first-steps.is-cure {
+  border-color: rgba(75, 150, 230, 0.42);
+  border-left-color: var(--holo);
+}
+
+.fs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.fs-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--dna);
+}
+
+.first-steps.is-cure .fs-kicker {
+  color: var(--holo);
+}
+
+.fs-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t3);
+}
+
+.fs-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--t2);
+}
+
+.fs-list b {
+  color: var(--t1);
+}
+
+.fs-list li.is-done {
+  color: var(--t3);
+  text-decoration: line-through;
+}
+
+.ops.is-early .ops-rows {
+  opacity: 0.62;
+  transition: opacity 160ms ease;
+}
+
+.ops.is-early .ops-rows:hover {
+  opacity: 0.92;
+}
+
+/* ============================================================ friendlier cards, hovers & tooltips */
+
+.fs-link-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border: 1px solid rgba(224, 130, 68, 0.55);
+  border-radius: 3px;
+  background: rgba(224, 130, 68, 0.14);
+  color: var(--dna);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.fs-link-btn:hover,
+.fs-link-btn:focus-visible {
+  background: var(--dna);
+  border-color: var(--dna);
+  color: #101317;
+}
+
+/* Styled matte vital cards with clear hover/tap affordance for on-demand HelpTips */
+.hud-stat {
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.hud-stat.help-host {
+  cursor: help;
+}
+
+.hud-stat.help-host:hover,
+.hud-stat.help-host:focus-visible {
+  border-color: rgba(224, 130, 68, 0.55);
+  background: rgba(30, 36, 44, 0.95);
+  outline: none;
+}
+
+.hud-stat-cure.help-host:hover,
+.hud-stat-cure.help-host:focus-visible {
+  border-color: rgba(59, 130, 246, 0.65);
+}
+
+.stat.help-host,
+.response-row.help-host,
+.ls-head.help-host {
+  cursor: help;
+  border-radius: 4px;
+  transition: background-color 140ms ease;
+}
+
+.stat.help-host:hover,
+.stat.help-host:focus-visible,
+.response-row.help-host:hover,
+.response-row.help-host:focus-visible,
+.ls-head.help-host:hover,
+.ls-head.help-host:focus-visible {
+  background: rgba(255, 255, 255, 0.04);
+  outline: none;
+}
+
+.help-tip {
+  border: 1px solid rgba(75, 150, 230, 0.55);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--t1);
+  font-size: 12px;
+  line-height: 1.48;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+/* Clear visual separation between actionable (ready) and locked (blocked) rail cards */
+.op-card.is-ready {
+  border-color: rgba(224, 130, 68, 0.38);
+  border-left: 3px solid var(--dna);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.op-card.cure-card.is-ready {
+  border-color: rgba(75, 150, 230, 0.42);
+  border-left: 3px solid var(--holo);
+}
+
+.op-card.is-ready:hover {
+  border-color: rgba(224, 130, 68, 0.72);
+  background: rgba(30, 36, 44, 0.96);
+}
+
+.op-card.cure-card.is-ready:hover {
+  border-color: rgba(75, 150, 230, 0.78);
+}
+
+.op-card.is-blocked {
+  border-left: 3px solid rgba(255, 255, 255, 0.08);
+}
+
+.opc-cta:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+
+/* Tactile hover highlights across setup cards and rail tabs */
+.side-option:hover,
+.pathogen:not(:disabled):hover,
+.choice-card:not(:disabled):hover,
+.scenario-pill:not(:disabled):hover,
+.gene:not(:disabled):hover {
+  border-color: rgba(224, 130, 68, 0.65);
+  background: rgba(30, 36, 44, 0.98);
+}
+
+.side-tab:not(.active):hover {
+  color: var(--t1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* ============================================================ final act, titan intercepts & mastery */
+
+.final-act-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: help;
+  white-space: nowrap;
+}
+
+.final-act-chip.is-collapse {
+  background: rgba(217, 72, 72, 0.22);
+  border: 1px solid rgba(217, 72, 72, 0.65);
+  color: #fca5a5;
+}
+
+.final-act-chip.is-cure {
+  background: rgba(59, 130, 246, 0.22);
+  border: 1px solid rgba(59, 130, 246, 0.65);
+  color: #93c5fd;
+}
+
+.final-act-chip.is-bastion {
+  background: rgba(224, 130, 68, 0.2);
+  border: 1px solid rgba(224, 130, 68, 0.65);
+  color: var(--dna);
+}
+
+.titan-intercept {
+  position: absolute;
+  top: 52px;
+  left: 14px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(440px, calc(100% - 28px));
+  padding: 5px 10px;
+  border: 1px solid rgba(75, 150, 230, 0.45);
+  border-left: 3px solid var(--holo);
+  border-radius: 4px;
+  background: rgba(23, 28, 34, 0.94);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: help;
+}
+
+.titan-intercept.is-trap {
+  border-color: rgba(217, 72, 72, 0.6);
+  border-left-color: #d94848;
+}
+
+.titan-intercept.is-read {
+  border-color: rgba(224, 130, 68, 0.55);
+  border-left-color: var(--dna);
+}
+
+.ti-kicker {
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--holo);
+  white-space: nowrap;
+}
+
+.titan-intercept.is-trap .ti-kicker {
+  color: #fca5a5;
+}
+
+.titan-intercept.is-read .ti-kicker {
+  color: var(--dna);
+}
+
+.ti-line {
+  color: var(--t1);
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* End Screen World Epilogue & Rival Debrief */
+.end-epilogue,
+.end-titan {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  text-align: left;
+}
+
+.end-epilogue.is-eradication {
+  border-left-color: var(--cure);
+}
+
+.end-epilogue.is-endemic {
+  border-left-color: var(--holo);
+}
+
+.end-epilogue.is-collapse {
+  border-left-color: #d94848;
+}
+
+.end-titan {
+  border-left-color: var(--holo);
+}
+
+.ee-head,
+.et-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.ee-kicker,
+.et-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--t3);
+}
+
+.ee-verdict {
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: rgba(224, 130, 68, 0.18);
+  color: var(--dna);
+}
+
+.ee-verdict.is-eradication {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}
+
+.ee-verdict.is-endemic {
+  background: rgba(75, 150, 230, 0.2);
+  color: var(--holo);
+}
+
+.ee-verdict.is-collapse {
+  background: rgba(217, 72, 72, 0.2);
+  color: #fca5a5;
+}
+
+.ee-narrative,
+.et-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+
+.et-pattern,
+.et-move {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t3);
+}
+
+.et-move {
+  margin-top: 6px;
+}
+
+.et-pattern b,
+.et-move b {
+  color: var(--t1);
+}
+
+/* BSL-4 Mastery Completion Grid on StartScreen */
+.mastery-box {
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.mastery-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--t2);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.mastery-toggle:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--t1);
+}
+
+.mastery-kicker {
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--t3);
+}
+
+.mastery-count {
+  margin-left: auto;
+  color: var(--t2);
+}
+
+.mastery-count b {
+  color: var(--dna);
+}
+
+.mastery-caret {
+  color: var(--t3);
+}
+
+.mastery-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.mastery-chair-title {
+  margin-bottom: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.mastery-chair-title.is-pathogen {
+  color: var(--dna);
+}
+
+.mastery-chair-title.is-cure {
+  color: var(--holo);
+}
+
+.mastery-table {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 24px);
+  gap: 4px;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.mt-row {
+  display: contents;
+}
+
+.mt-head {
+  text-align: center;
+  color: var(--t3);
+  font-size: 11px;
+}
+
+.mt-label {
+  color: var(--t2);
+  font-size: 11px;
+}
+
+.mt-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  color: var(--t3);
+}
+
+.mt-cell.is-earned.is-pathogen {
+  border-color: var(--dna);
+  background: rgba(224, 130, 68, 0.2);
+  color: var(--dna);
+}
+
+.mt-cell.is-earned.is-cure {
+  border-color: var(--holo);
+  background: rgba(75, 150, 230, 0.2);
+  color: var(--holo);
+}
+
+/* ============================================================ crisis dilemma modal */
+
+.dilemma-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 13, 17, 0.82);
+}
+
+.dilemma-card {
+  width: min(560px, 94vw);
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--t1);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+}
+
+.dilemma-card.is-cure {
+  border-top-color: var(--holo);
+}
+
+.dl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.dl-kicker {
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--dna);
+}
+
+.dilemma-card.is-cure .dl-kicker {
+  color: var(--holo);
+}
+
+.dl-day {
+  color: var(--t3);
+  letter-spacing: 0.08em;
+}
+
+.dl-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--t1);
+}
+
+.dl-briefing {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--t2);
+}
+
+.dl-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.dl-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--t1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.dl-choice.is-cure {
+  border-left-color: var(--holo);
+}
+
+.dl-choice:hover,
+.dl-choice:focus-visible {
+  border-color: var(--dna);
+  background: rgba(34, 41, 50, 0.98);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.dl-choice.is-cure:hover,
+.dl-choice.is-cure:focus-visible {
+  border-color: var(--holo);
+}
+
+.dl-choice-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dl-choice-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: rgba(224, 130, 68, 0.2);
+  color: var(--dna);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dl-choice.is-cure .dl-choice-key {
+  background: rgba(75, 150, 230, 0.2);
+  color: var(--holo);
+}
+
+.dl-choice-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--t1);
+}
+
+.dl-choice-summary {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+
+.dl-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.dl-fx {
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dl-fx.is-good {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+.dl-fx.is-warn {
+  background: rgba(217, 72, 72, 0.18);
+  color: #fca5a5;
+}
+
+.dl-fx.is-info {
+  background: rgba(224, 130, 68, 0.16);
+  color: var(--dna);
+}
+
+@media (pointer: coarse) {
+  .quick-start-btn,
+  .origin-chip,
+  .origin-go-btn,
+  .paused-badge,
+  .fs-link-btn,
+  .mastery-toggle,
+  .dl-choice,
+  .bank-all-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

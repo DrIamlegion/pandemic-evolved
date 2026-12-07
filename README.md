@@ -1,4 +1,4 @@
-<h1 align="center">Pandemic: Evolved <sub>v1.5.2</sub></h1>
+<h1 align="center">Pandemic: Evolved <sub>v1.6.0</sub></h1>
 
 <p align="center"><strong>Evolve a pathogen, outrun the cure — the whole outbreak runs in your browser tab.</strong></p>
 
@@ -92,6 +92,30 @@
   load, and crash telemetry keeps full `Error.stack` traces.
 
 [v1.5.2 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.5.2)
+
+## What's new in v1.6.0
+
+- **1-click start & clearer onboarding.** The Start Screen opens with a **`▶ QUICK START`** button,
+  one-tap origin chips, an inline map launch bar, and hides the empty service record until you finish
+  a run. Speed controls now read `❚❚ / ×1 / ×2 / ×3`, the `PAUSED` badge is clickable, and Day-1 runs
+  open with a live **`FIRST STEPS`** card.
+- **Effortless DNA collection.** Map DNA pickups stay pinned at fixed coordinates (zero hover jitter
+  or duplicate country labels), carry wider click hitboxes above tooltips, and can be swept in one
+  click via the **`BANK ALL +X DNA [B]`** button on the SITREP bar.
+- **On-demand tooltips & tactile cards.** Hover, focus, or tap top-bar vitals, status bars, or the
+  operations header for plain-English floating explanations, with clearer ready vs. locked card cues.
+- **Final Act, World Epilogue & Rival AI Debrief.** Late-game runs surface a **Final Act** escalation
+  chip and live **Titan Rival Intercepts** (`TitanDirector` / `ApexStrain`), and the End Screen adds a
+  **World Epilogue** (distinguishing **Total Eradication** from **Endemic Equilibrium**) plus a
+  post-run AI debrief.
+- **Mid-to-endgame Crisis Dilemmas & 18-Medal Mastery Grid.** Six deterministic chair-specific
+  decision points pause the clock with clear trade-offs during live runs, and the Start Screen adds
+  an expandable **BSL-4 Mastery** grid (`18` medals across both chairs, all three classes, and all
+  three difficulties).
+- **Persistent Android APK signing.** Release APKs are now signed with a persistent release keystore
+  so Android updates from v1.6.0 onward install in-place without wiping local saves or medals.
+
+[v1.6.0 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.6.0)
 
 ## Take It & Make It Your Own (Open Base)
 

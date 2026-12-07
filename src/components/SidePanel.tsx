@@ -49,9 +49,11 @@ import { BioScan25D } from "./BioScan25D";
 import { DnaHelix } from "./DnaHelix";
 import { FearMeter } from "./FearMeter";
 import { GenomeLattice, TraitDossier, UniqueBench } from "./GenomeLattice";
+import { HelpTip } from "./HelpTip";
 import { LabBench } from "./LabBench";
 import { labDoorLabel, labDoorStatus } from "./labDoorStatus";
 import { MicroscopeView } from "./MicroscopeView";
+import { READOUT_HELP } from "./readoutHelp";
 import { RegionFeed } from "./RegionFeed";
 import { ensureUnique, uniqueFor } from "../game/unique";
 import { WorldSummary } from "./MapView";
@@ -225,17 +227,35 @@ const STANCE_LABEL: Record<InstitutionStance, string> = {
   hardened: "HARDENED",
 };
 
-function StatBar({ label, value, color }: { label: string; value: number; color: string }) {
+function StatBar({
+  label,
+  value,
+  color,
+  help,
+}: {
+  label: string;
+  value: number;
+  color: string;
+  help?: string;
+}) {
   const pct = Math.max(2, Math.min(100, value));
-  return (
-    <div className="stat">
+  const inner = (
+    <>
       <span className="stat-label">{label}</span>
       <span className="stat-track">
         <span className="stat-fill" style={{ width: `${pct}%`, background: color }} />
       </span>
       <span className="stat-value">{Math.round(Math.min(100, value))}</span>
-    </div>
+    </>
   );
+  if (help) {
+    return (
+      <HelpTip className="stat" text={help} align="right">
+        {inner}
+      </HelpTip>
+    );
+  }
+  return <div className="stat">{inner}</div>;
 }
 
 export function SidePanel({
@@ -303,18 +323,21 @@ export function SidePanel({
       value: `${Math.round(st.researchCapacity)}%`,
       pct: st.researchCapacity,
       color: "var(--cure)",
+      help: READOUT_HELP.capacity,
     },
     {
       label: "Global attention",
       value: `${Math.round(st.attention * 100)}%`,
       pct: st.attention * 100,
       color: "var(--holo)",
+      help: READOUT_HELP.attention,
     },
     {
       label: "Vaccinated / immune",
       value: `${(immuneShare * 100).toFixed(1)}%`,
       pct: immuneShare * 100,
       color: "var(--dna)",
+      help: READOUT_HELP.immune,
     },
   ];
 
@@ -497,8 +520,8 @@ export function SidePanel({
           </div>
         )}
         <div className="response-readings">
-          {responseReadings.map(({ label, value, pct, color }) => (
-            <div className="response-row" key={label}>
+          {responseReadings.map(({ label, value, pct, color, help }) => (
+            <HelpTip className="response-row" key={label} text={help} align="right">
               <span className="response-label">{label}</span>
               <span className="response-value">{value}</span>
               <span className="response-track">
@@ -507,7 +530,7 @@ export function SidePanel({
                   style={{ width: `${Math.max(2, Math.min(100, pct))}%`, background: color }}
                 />
               </span>
-            </div>
+            </HelpTip>
           ))}
         </div>
         <BioScan25D st={st} />
@@ -530,9 +553,9 @@ export function SidePanel({
             ))}
           </div>
         )}
-        <StatBar label="Infectivity" value={st.stats.infectivity} color="var(--inf)" />
-        <StatBar label="Severity" value={st.stats.severity} color="var(--sev)" />
-        <StatBar label="Lethality" value={st.stats.lethality} color="var(--let)" />
+        <StatBar label="Infectivity" value={st.stats.infectivity} color="var(--inf)" help={READOUT_HELP.infectivity} />
+        <StatBar label="Severity" value={st.stats.severity} color="var(--sev)" help={READOUT_HELP.severity} />
+        <StatBar label="Lethality" value={st.stats.lethality} color="var(--let)" help={READOUT_HELP.lethality} />
         {fear > 0 && <FearMeter label="PUBLIC FEAR" value={fear} />}
         <BioScan25D st={st} />
         <div className="dc-note">
@@ -640,15 +663,62 @@ export function SidePanel({
     </div>
   );
 
+  const showEarlyOps = st.mode === "pathogen" && st.credits === 0 && st.detectedDay === null;
+  const showPathogenGuide = st.mode === "pathogen" && st.day < 30 && traits === 0;
+  const showCureGuide = st.mode === "cure" && st.day < 20 && st.cure < 5;
+
+  const firstStepsCard = showPathogenGuide ? (
+    <div className="first-steps" aria-label="First steps">
+      <div className="fs-head">
+        <span className="fs-kicker">FIRST STEPS</span>
+        <span className="fs-sub">DAY {st.day}</span>
+      </div>
+      <ol className="fs-list">
+        <li className={st.dna >= 12 || st.day >= 4 ? "is-done" : ""}>
+          <b>Collect DNA</b> — click pulsing helix icons on the map.
+        </li>
+        <li className={traits > 0 || st.cultures.length > 0 ? "is-done" : ""}>
+          <b>Open Laboratory (L)</b> — evolve your first Transmission trait.
+          {onOpenLab && (
+            <button type="button" className="fs-link-btn" onClick={onOpenLab}>
+              Open Lab →
+            </button>
+          )}
+        </li>
+        <li>
+          <b>Watch Detection</b> — Operations below unlock once the cure begins.
+        </li>
+      </ol>
+    </div>
+  ) : showCureGuide ? (
+    <div className="first-steps is-cure" aria-label="First steps">
+      <div className="fs-head">
+        <span className="fs-kicker">FIRST STEPS</span>
+        <span className="fs-sub">DAY {st.day}</span>
+      </div>
+      <ol className="fs-list">
+        <li className={st.researchCapacity > 50 ? "is-done" : ""}>
+          <b>Fund the Labs</b> below to accelerate global cure research.
+        </li>
+        <li>
+          <b>Click an infected country</b> on the map to Vaccinate or Close Borders.
+        </li>
+      </ol>
+    </div>
+  ) : null;
+
   const operations = (
-    <div className="ops">
-      <div className="ls-head">
+    <div className={`ops${showEarlyOps ? " is-early" : ""}`}>
+      <HelpTip className="ls-head" text={READOUT_HELP.credits} align="right">
         <span className="ls-title">OPERATIONS</span>
         <span className="ls-traits">
-          {st.credits} credit{st.credits === 1 ? "" : "s"}
-          {st.attention >= 0.3 && ` · ${Math.round(st.attention * 100)}% watched`}
+          {showEarlyOps
+            ? "0 credits · unlocks later"
+            : `${st.credits} credit${st.credits === 1 ? "" : "s"}${
+                st.attention >= 0.3 ? ` · ${Math.round(st.attention * 100)}% watched` : ""
+              }`}
         </span>
-      </div>
+      </HelpTip>
       <ul className="ops-rows">
         {OPERATION_ORDER.map((id) => {
           const def = OPERATIONS[id];
@@ -1171,7 +1241,19 @@ export function SidePanel({
                 {st.mode === "pathogen" && genomeSummary}
               </>
             )}
-            {section === "actions" && (st.mode === "cure" ? responseActions : <>{sporeButton}{operations}</>)}
+            {section === "actions" &&
+              (st.mode === "cure" ? (
+                <>
+                  {firstStepsCard}
+                  {responseActions}
+                </>
+              ) : (
+                <>
+                  {firstStepsCard}
+                  {sporeButton}
+                  {operations}
+                </>
+              ))}
             {section === "region" && regionDossier}
           </div>
           <WorldSummary cure={st.cure} immune={summaryImmune} infected={summaryInfected} />
