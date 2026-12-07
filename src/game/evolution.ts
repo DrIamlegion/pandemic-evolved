@@ -1279,7 +1279,9 @@ export const SYNERGIES: Synergy[] = [
   {
     id: "necrotic",
     name: "Necrotic Interface",
-    a: "s_lesions",
+    // Paired with Haemophilia rather than Skin Lesions: `s_necrosis` excludes `s_lesions` on a
+    // one-way fork, so pairing the two made this synergy impossible to unlock.
+    a: "s_haemophilia",
     b: "s_necrosis",
     severity: 2,
     lethality: 1,

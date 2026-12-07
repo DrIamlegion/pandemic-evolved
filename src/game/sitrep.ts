@@ -96,12 +96,16 @@ function cureRep(st: GameState, hot: ReturnType<typeof hotspotOf>): SitRep {
   let objective: string;
   if (st.budget < sealCost) {
     objective = `HOLD — THE NEXT LEVER NEEDS $${sealCost}m`;
-  } else if (st.researchCapacity < 40) {
+  } else if (st.researchCapacity < 40 && st.budget >= labCost) {
     objective = `FUND THE LABS — $${labCost}m FOR +${CURE.labCapacity} CAPACITY`;
   } else if (hot && !hot.sealed && hot.alert >= 45) {
     objective = `CLOSE ${hot.name.toUpperCase()} — $${sealCost}m`;
-  } else if (hot) {
+  } else if (hot && st.budget >= doseCost) {
     objective = `VACCINATE ${hot.name.toUpperCase()} — $${doseCost}m`;
+  } else if (st.researchCapacity < 40) {
+    objective = `HOLD — FUND THE LABS NEEDS $${labCost}m`;
+  } else if (hot) {
+    objective = `HOLD — VACCINATE NEEDS $${doseCost}m`;
   } else {
     objective = "HOLD — ROLL OUT WHERE THE WAVE LANDS";
   }

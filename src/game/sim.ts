@@ -970,6 +970,7 @@ function award(st: GameState, amount: number, regionId: string) {
 
 /** Clicking a bubble banks it immediately. */
 export function popBubble(st: GameState, id: number): number {
+  if (st.phase !== "playing") return 0;
   const bubble = st.bubbles.find((b) => b.id === id);
   if (!bubble) return 0;
   st.bubbles = st.bubbles.filter((b) => b.id !== id);
@@ -1026,6 +1027,19 @@ function recalcStats(st: GameState) {
 }
 
 /**
+ * Traits the genome already owns plus the dishes currently growing on the bench: a one-way fork
+ * committed in an incubator must block its sibling immediately, or a multi-dish bench or a drift
+ * can land both halves of an exclusive fork.
+ */
+function committedNodes(st: GameState): Record<string, true> {
+  const cells = st.cultures ?? [];
+  if (!cells.length) return st.purchased;
+  const committed: Record<string, true> = { ...st.purchased };
+  for (const culture of cells) committed[culture.nodeId] = true;
+  return committed;
+}
+
+/**
  * The symptoms a spontaneous mutation may hand over, whether it comes from the virus's own clock or
  * from the drift's peak: unpurchased, reachable and on the right side of every fork. One definition so
  * the two mutation paths cannot drift apart.
@@ -1034,12 +1048,13 @@ function mutationPool(st: GameState): EvolutionNode[] {
   // A trait the bench is already growing is not a free mutation's to take: the player paid for that
   // dish, and handing it over as drift would leave the reservation growing a second copy.
   const growing = new Set((st.cultures ?? []).map((culture) => culture.nodeId));
+  const committed = committedNodes(st);
   return NODES.filter(
     (n) =>
       n.category === "symptom" &&
       !st.purchased[n.id] &&
       !growing.has(n.id) &&
-      blockedBy(n, st.purchased).length === 0 &&
+      blockedBy(n, committed).length === 0 &&
       (n.requires ?? []).every((id) => st.purchased[id]),
   );
 }
@@ -1176,9 +1191,9 @@ function canBuy(st: GameState, node: EvolutionNode): boolean {
   // trait (`closedOn`), so a trait that closes elsewhere does not need a special case here.
   if (isClosedOn(node, st.difficulty)) return false;
   if (st.purchased[node.id]) return false;
-  // A transmutation fork is one-way: once a sibling has been evolved, this one
-  // is gone for the rest of the run.
-  if (blockedBy(node, st.purchased).length > 0) return false;
+  // A transmutation fork is one-way: once a sibling has been evolved or queued in a dish, this one
+  // is gone for the rest of the run (unless that dish is cancelled first).
+  if (blockedBy(node, committedNodes(st)).length > 0) return false;
   if (st.dna < nodeCost(node, st.pathogen, st.purchased, st.taxScope)) return false;
   return (node.requires ?? []).every((id) => st.purchased[id]) && entersByAny(node, st);
 }
@@ -1195,7 +1210,7 @@ function entersByAny(node: EvolutionNode, st: GameState): boolean {
 
 export function isLocked(st: GameState, node: EvolutionNode): boolean {
   if (node.only && node.only !== st.pathogen) return true;
-  if (blockedBy(node, st.purchased).length > 0) return true;
+  if (blockedBy(node, committedNodes(st)).length > 0) return true;
   return !((node.requires ?? []).every((id) => st.purchased[id]) && entersByAny(node, st));
 }
 
@@ -1259,18 +1274,31 @@ export function refundFor(
   return Math.floor(nodeCost(node, pathogen, others, scope) * REFUND[pathogen]);
 }
 
+/** Whether `node` depends on `nodeId` as its sole remaining entry prerequisite. */
+function soleAnyPrereq(node: EvolutionNode, st: GameState, nodeId: string): boolean {
+  const any = node.requiresAny ?? [];
+  return any.includes(nodeId) && !any.some((id) => id !== nodeId && st.purchased[id]);
+}
+
 /**
  * Whether a trait currently cannot be devolved because something it unlocks still needs it: a
- * purchased child, or one still growing on the bench. The bench case is not decorative — the
- * reservation was paid at the child's own price, so refunding the parent in between would land the
- * child on a tree without its prerequisite. That is a discount, not a devolution.
+ * purchased child, or one still growing on the bench. Both hard `requires` and the last satisfied
+ * `requiresAny` entry hold: refunding the only way into `Cold-Chain Drift` would leave it orphaned.
  */
 export function devolveBlocked(st: GameState, nodeId: string): boolean {
-  if (NODES.some((n) => st.purchased[n.id] && (n.requires ?? []).includes(nodeId))) return true;
+  if (
+    NODES.some(
+      (n) =>
+        st.purchased[n.id] &&
+        ((n.requires ?? []).includes(nodeId) || soleAnyPrereq(n, st, nodeId)),
+    )
+  ) {
+    return true;
+  }
   return (st.cultures ?? []).some((culture) => {
     const node = NODE_BY_ID[culture.nodeId];
     if (!node) return false;
-    return (node.requires ?? []).includes(nodeId) || (node.requiresAny ?? []).includes(nodeId);
+    return (node.requires ?? []).includes(nodeId) || soleAnyPrereq(node, st, nodeId);
   });
 }
 
@@ -1425,6 +1453,7 @@ export function alignmentPuzzle(st: GameState): SequencePuzzle | null {
  * but never below one day, so it still comes through `stepDay` like every other culture.
  */
 export function alignSequence(st: GameState, answer: readonly string[]): boolean {
+  if (st.phase !== "playing") return false;
   const culture = benchCulture(st);
   const puzzle = alignmentPuzzle(st);
   if (!culture || culture.stabilized || !puzzle) return false;
@@ -1458,6 +1487,7 @@ export function titrationReading(st: GameState, phValue: number, tempValue: numb
 
 /** Protocol B. In the window, the sample gives up two DNA of extra yield; outside it, nothing. */
 export function titrateCulture(st: GameState, phValue: number, tempValue: number): boolean {
+  if (st.phase !== "playing") return false;
   const culture = benchCulture(st);
   if (!culture || culture.titrated) return false;
   if (titrationReading(st, phValue, tempValue) < LAB_PROTOCOL.resonance) return false;
@@ -1534,7 +1564,7 @@ function advanceIncubation(st: GameState) {
  */
 function landCulture(st: GameState, culture: Culture) {
   const node = NODE_BY_ID[culture.nodeId];
-  if (!node) return;
+  if (!node || blockedBy(node, st.purchased).length > 0) return;
   st.purchased[node.id] = true;
   st.incubated[node.id] = true;
   st.lastCulture = { nodeId: node.id, day: st.day };

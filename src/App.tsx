@@ -113,9 +113,13 @@ export default function App() {
   // The revision is the app's only signal that something in the run changed; the autosave effect
   // watches it, so a purchase and a day both reach disk without the simulation knowing about storage.
   const [rev, bump] = useReducer((n: number) => n + 1, 0);
-  const [layout, setLayout] = useState<"classic" | "open">(() =>
-    window.localStorage.getItem("pandemic.layout") === "open" ? "open" : "classic",
-  );
+  const [layout, setLayout] = useState<"classic" | "open">(() => {
+    try {
+      return window.localStorage.getItem("pandemic.layout") === "open" ? "open" : "classic";
+    } catch {
+      return "classic";
+    }
+  });
   const [page, setPage] = useState<"world" | "lab">(() =>
     window.location.hash === "#lab" ? "lab" : "world",
   );
@@ -171,7 +175,10 @@ export default function App() {
   // The lab is a page with its own address, so a reload or the back button lands
   // where the player left off instead of dropping them into the map.
   useEffect(() => {
-    const sync = () => setPage(window.location.hash === "#lab" ? "lab" : "world");
+    const sync = () =>
+      setPage(
+        window.location.hash === "#lab" && gameRef.current?.mode !== "cure" ? "lab" : "world",
+      );
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
@@ -204,7 +211,11 @@ export default function App() {
   const toggleLayout = () =>
     setLayout((cur) => {
       const next = cur === "open" ? "classic" : "open";
-      window.localStorage.setItem("pandemic.layout", next);
+      try {
+        window.localStorage.setItem("pandemic.layout", next);
+      } catch {
+        // Blocked storage only costs persistence, never the layout switch itself.
+      }
       if (next === "classic") setPage("world");
       return next;
     });
@@ -228,7 +239,7 @@ export default function App() {
         if (
           st.phase === "playing" &&
           speed > 0 &&
-          page !== "lab" &&
+          !(page === "lab" && st.mode !== "cure") &&
           !covert &&
           !caseOpen &&
           !manualOpen &&
@@ -274,6 +285,7 @@ export default function App() {
     if (!fixture) return;
     fixtureRef.current = true;
     gameRef.current = replayFixture(fixture);
+    if (fixture.config.mode === "cure") setPage("world");
     setSelected(fixture.config.origin);
     setSpeed(fixture.paused ? 0 : 1);
     bump();
@@ -409,7 +421,7 @@ export default function App() {
 
       // The laboratory page holds the clock and has no map controls. Esc and L back out of it;
       // Esc closes the dossier drawer first, so one key backs out of the top layer.
-      if (page === "lab") {
+      if (page === "lab" && gameRef.current?.mode !== "cure") {
         if (e.key === "Escape" || e.key === "l" || e.key === "L") {
           if (caseOpen) {
             setCaseOpen(false);
@@ -721,7 +733,8 @@ export default function App() {
     // run is not one the setup screen should offer to resume.
     recordFinishedRun(game);
     if (!fixtureRef.current) clearRun();
-    setUnlocked(game.phase === "won" ? recordWin(game).unlocked : []);
+    const won = game.mode === "cure" ? game.phase === "lost" : game.phase === "won";
+    setUnlocked(won ? recordWin(game).unlocked : []);
   }, [phase]);
 
   if (!st) {

@@ -141,7 +141,10 @@ export function TraitDossier({
   const cost = nodeCost(node, st.pathogen, st.purchased, st.taxScope);
   const owned = Boolean(st.purchased[node.id]);
   const locked = isLocked(st, node);
-  const blockers = blockedBy(node, st.purchased)
+  const committed: Record<string, true> = st.cultures.length
+    ? { ...st.purchased, ...Object.fromEntries(st.cultures.map((c) => [c.nodeId, true as const])) }
+    : st.purchased;
+  const blockers = blockedBy(node, committed)
     .map((id) => NODE_BY_ID[id]?.name)
     .filter(Boolean);
   const affordable = !owned && !locked && Math.floor(st.dna) >= cost;
@@ -551,17 +554,21 @@ export function GenomeLattice({
   const h = spread ? TREE_HEX_H : HEX_H * scale;
   const sel = selected ? (NODE_BY_ID[selected] ?? null) : null;
 
+  // The owned set is mutated in place, so a sorted scalar tells both `evidence` and the pulse
+  // effect when a trait was bought or devolved while the laboratory stayed open.
+  const ownedKey = Object.keys(st.purchased)
+    .filter((id) => st.purchased[id])
+    .sort()
+    .join("|");
+
   // The evidence log: every trait the strain carries gets an exhibit number, in alphabetical order
   // so the same genome always numbers the same way. The cell under the cursor takes the next number,
   // which is what the dossier is examining — bought or not.
   const evidence = useMemo(() => {
     const log = new Map<string, number>();
-    Object.keys(st.purchased)
-      .filter((id) => st.purchased[id])
-      .sort()
-      .forEach((id, i) => log.set(id, i + 1));
+    (ownedKey ? ownedKey.split("|") : []).forEach((id, i) => log.set(id, i + 1));
     return log;
-  }, [st.purchased]);
+  }, [ownedKey]);
 
   // The active trace: the selected cell back through every prerequisite that links to it. It is the
   // same `requires`/`requiresAny` walk the lock rule uses, so the traced line is exactly the path a
@@ -588,12 +595,7 @@ export function GenomeLattice({
   }, [selected]);
 
   // A purchase lights the synapses around the trait that was just bought: the lines it grew out of
-  // and the follow-ups it opened. The owned set is kept as a sorted scalar so the effect fires when
-  // a trait is added, not on every simulation tick.
-  const ownedKey = Object.keys(st.purchased)
-    .filter((id) => st.purchased[id])
-    .sort()
-    .join("|");
+  // and the follow-ups it opened.
   const ownedRef = useRef<Set<string> | null>(null);
   const [pulsing, setPulsing] = useState<Set<string>>(new Set());
 
@@ -658,8 +660,8 @@ export function GenomeLattice({
             const cost = nodeCost(node, st.pathogen, st.purchased, st.taxScope);
             const owned = Boolean(st.purchased[node.id]);
             const locked = isLocked(st, node);
-            const affordable = !owned && !locked && Math.floor(st.dna) >= cost;
             const dish = st.cultures.find((entry) => entry.nodeId === node.id) ?? null;
+            const affordable = !owned && !locked && !dish && Math.floor(st.dna) >= cost;
             const cls = [
               "hex",
               owned ? "owned" : "",

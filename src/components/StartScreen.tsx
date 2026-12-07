@@ -119,9 +119,13 @@ export function StartScreen({
   const [plan, setPlan] = useState<DailyPlan | null>(null);
   useEffect(() => {
     let live = true;
-    dailyPlan().then((next) => {
-      if (live) setPlan(next);
-    });
+    dailyPlan()
+      .then((next) => {
+        if (live) setPlan(next);
+      })
+      .catch(() => {
+        // Keep the daily button disabled rather than surfacing an unhandled rejection.
+      });
     return () => {
       live = false;
     };

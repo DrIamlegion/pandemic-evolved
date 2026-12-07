@@ -162,6 +162,18 @@ test("a bare state from before the envelope is accepted, a broken one is not", (
   assert.equal(storage.migrateSave({ ...st, origin: "atlantis" }), null, "unknown origin");
   assert.equal(storage.migrateSave({ ...st, regions: null }), null, "no map");
   assert.equal(storage.migrateSave({ ...st, pathogen: "prion" }), null, "unknown pathogen");
+  assert.equal(storage.migrateSave({ ...st, difficulty: "nightmare" }), null, "unknown difficulty");
+});
+
+test("legacy saves missing variant or researchCapacity are repaired on load", () => {
+  const st = run();
+  const parsed = JSON.parse(storage.serializeRun(st));
+  delete parsed.state.variant;
+  parsed.state.researchCapacity = Number.NaN;
+  const back = storage.migrateSave(parsed);
+  assert.ok(back);
+  assert.deepEqual(back.variant, { gen: 0, name: "the original strain", escape: 0 });
+  assert.equal(back.researchCapacity, 45);
 });
 
 test("no localStorage in Node means no crash, and no save", () => {

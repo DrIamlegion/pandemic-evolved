@@ -248,6 +248,46 @@ test("winning unlocks the next pathogen, brutal and the scenarios", () => {
   assert.ok(progress.pathogens.includes("virus"));
 });
 
+test("cure-mode progression rewards cure wins and ignores cure defeats", () => {
+  const lostCure = sim.startGame({ ...BASE, mode: "cure", difficulty: "normal" });
+  lostCure.phase = "won"; // pathogen won -> world chair lost
+  const onDefeat = sim.recordWin(lostCure);
+  assert.deepEqual(onDefeat.unlocked, [], "a cure defeat must not unlock anything");
+  assert.equal(onDefeat.progress.wins, 0);
+
+  const wonCure = sim.startGame({ ...BASE, mode: "cure", difficulty: "normal" });
+  wonCure.phase = "lost"; // cure completed -> world chair won
+  const onWin = sim.recordWin(wonCure);
+  assert.ok(onWin.unlocked.includes("virus"), "a cure win unlocks the next pathogen");
+  assert.ok(onWin.unlocked.includes("brutal"));
+  assert.equal(onWin.progress.wins, 1);
+});
+
+test("cure sitrep never recommends a lever the current budget cannot buy", () => {
+  const st = sim.startGame({ ...BASE, mode: "cure", difficulty: "normal" });
+  st.researchCapacity = 30;
+  st.budget = 4; // enough for lockdown ($4m), short of vaccinate ($5m) and labs ($6m)
+  const low = sim.sitrep(st, sim.totals(st));
+  assert.match(low.objective, /^HOLD —/, "must hold instead of advising an unaffordable $6m lab");
+
+  st.budget = 6;
+  const funded = sim.sitrep(st, sim.totals(st));
+  assert.match(funded.objective, /^FUND THE LABS/, "advises labs once $6m is in hand");
+});
+
+test("dailyPlan fallback matches WebCrypto SHA-256 byte-for-byte", async () => {
+  const date = new Date("2026-12-07T12:00:00Z");
+  const native = await sim.dailyPlan(date);
+  const original = globalThis.crypto;
+  Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true });
+  try {
+    const fallback = await sim.dailyPlan(date);
+    assert.deepEqual(fallback, native);
+  } finally {
+    Object.defineProperty(globalThis, "crypto", { value: original, configurable: true });
+  }
+});
+
 test("the broadcast insert is readable and its dismiss button is a tab stop", () => {
   const html = endScreen.renderReport();
   assert.match(html, /GNN/);

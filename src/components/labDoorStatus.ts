@@ -23,9 +23,11 @@ export function labDoorStatus(st: GameState): LabDoorStatus {
   // A landing is news for the day it happens and the day after; after that the door is a door.
   if (st.lastCulture && st.day - st.lastCulture.day <= 1) return "mutation";
   const dna = Math.floor(st.dna);
+  const growing = new Set((st.cultures ?? []).map((culture) => culture.nodeId));
   const affordable = NODES.some(
     (n) =>
       !st.purchased[n.id] &&
+      !growing.has(n.id) &&
       !isClosedOn(n, st.difficulty) &&
       !isLocked(st, n) &&
       dna >= nodeCost(n, st.pathogen, st.purchased, st.taxScope),
