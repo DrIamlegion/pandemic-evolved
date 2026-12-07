@@ -7,6 +7,8 @@ import { sitrep } from "../game/sitrep";
 import { AudioToggle } from "./AudioToggle";
 import { BrandLogo } from "./BrandLogo";
 import { DnaHelix } from "./DnaHelix";
+import { HelpTip } from "./HelpTip";
+import { READOUT_HELP } from "./readoutHelp";
 import type { Totals } from "../game/sim";
 
 interface Props {
@@ -132,9 +134,9 @@ export function TopBar({
 
       {/* The world's chair spends money instead of DNA, so the currency readout follows the side. */}
       <div className="hud-stats">
-        <div
+        <HelpTip
           className="hud-stat hud-stat-currency"
-          title={st.mode === "cure" ? "Millions available for the response" : "DNA strands available to evolve"}
+          text={st.mode === "cure" ? READOUT_HELP.funds : READOUT_HELP.dna}
         >
           {/* The helix is the label. A `DNA` heading over a helix and its number names the resource
               twice in a cell that has room for one; money keeps a heading because it has no glyph. */}
@@ -152,7 +154,7 @@ export function TopBar({
               </>
             )}
           </span>
-        </div>
+        </HelpTip>
 
         <div className="hud-stat">
           <span className="hud-label">DAY</span>
@@ -163,23 +165,20 @@ export function TopBar({
           </span>
         </div>
 
-        <div className="hud-stat">
+        <HelpTip className="hud-stat" text={READOUT_HELP.infected}>
           <span className="hud-label">INFECTED</span>
           <span className="hud-value hud-infected">{fmtCount(totals.infected)}</span>
-        </div>
+        </HelpTip>
 
-        <div className="hud-stat">
+        <HelpTip className="hud-stat" text={READOUT_HELP.dead}>
           <span className="hud-label">DEAD</span>
           <span className="hud-value hud-dead">{fmtCount(totals.dead)}</span>
-        </div>
+        </HelpTip>
 
-        <div
+        <HelpTip
           className="hud-stat hud-stat-cure"
-          title={
-            detected
-              ? "Global cure progress"
-              : "Detection: severity 10+ with 60K cases, or 20M cases, whichever comes first"
-          }
+          align="right"
+          text={detected ? READOUT_HELP.cure : READOUT_HELP.detection}
         >
           <span className="hud-label">{detected ? "CURE PROGRESS" : "DETECTION"}</span>
           <span className={`hud-value${detected ? "" : " risk"}`}>{cureText}</span>
@@ -189,7 +188,7 @@ export function TopBar({
               style={{ width: `${curePct}%` }}
             />
           </span>
-        </div>
+        </HelpTip>
       </div>
 
       <div className="hud-groups">

@@ -15015,11 +15015,134 @@ a.start-manual {
   opacity: 0.92;
 }
 
+/* ============================================================ friendlier cards, hovers & tooltips */
+
+.fs-link-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border: 1px solid rgba(224, 130, 68, 0.55);
+  border-radius: 3px;
+  background: rgba(224, 130, 68, 0.14);
+  color: var(--dna);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.fs-link-btn:hover,
+.fs-link-btn:focus-visible {
+  background: var(--dna);
+  border-color: var(--dna);
+  color: #101317;
+}
+
+/* Styled matte vital cards with clear hover/tap affordance for on-demand HelpTips */
+.hud-stat {
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.hud-stat.help-host {
+  cursor: help;
+}
+
+.hud-stat.help-host:hover,
+.hud-stat.help-host:focus-visible {
+  border-color: rgba(224, 130, 68, 0.55);
+  background: rgba(30, 36, 44, 0.95);
+  outline: none;
+}
+
+.hud-stat-cure.help-host:hover,
+.hud-stat-cure.help-host:focus-visible {
+  border-color: rgba(59, 130, 246, 0.65);
+}
+
+.stat.help-host,
+.response-row.help-host,
+.ls-head.help-host {
+  cursor: help;
+  border-radius: 4px;
+  transition: background-color 140ms ease;
+}
+
+.stat.help-host:hover,
+.stat.help-host:focus-visible,
+.response-row.help-host:hover,
+.response-row.help-host:focus-visible,
+.ls-head.help-host:hover,
+.ls-head.help-host:focus-visible {
+  background: rgba(255, 255, 255, 0.04);
+  outline: none;
+}
+
+.help-tip {
+  border: 1px solid rgba(75, 150, 230, 0.55);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--t1);
+  font-size: 12px;
+  line-height: 1.48;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+/* Clear visual separation between actionable (ready) and locked (blocked) rail cards */
+.op-card.is-ready {
+  border-color: rgba(224, 130, 68, 0.38);
+  border-left: 3px solid var(--dna);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.op-card.cure-card.is-ready {
+  border-color: rgba(75, 150, 230, 0.42);
+  border-left: 3px solid var(--holo);
+}
+
+.op-card.is-ready:hover {
+  border-color: rgba(224, 130, 68, 0.72);
+  background: rgba(30, 36, 44, 0.96);
+}
+
+.op-card.cure-card.is-ready:hover {
+  border-color: rgba(75, 150, 230, 0.78);
+}
+
+.op-card.is-blocked {
+  border-left: 3px solid rgba(255, 255, 255, 0.08);
+}
+
+.opc-cta:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+
+/* Tactile hover highlights across setup cards and rail tabs */
+.side-option:hover,
+.pathogen:not(:disabled):hover,
+.choice-card:not(:disabled):hover,
+.scenario-pill:not(:disabled):hover,
+.gene:not(:disabled):hover {
+  border-color: rgba(224, 130, 68, 0.65);
+  background: rgba(30, 36, 44, 0.98);
+}
+
+.side-tab:not(.active):hover {
+  color: var(--t1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
 @media (pointer: coarse) {
   .quick-start-btn,
   .origin-chip,
   .origin-go-btn,
-  .paused-badge {
+  .paused-badge,
+  .fs-link-btn {
     min-height: 44px;
   }
 }

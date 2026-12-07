@@ -787,4 +787,20 @@ test("early pathogen rail shows the first-steps guide while keeping all five ope
   assert.ok(html.includes("Collect DNA"), "mentions collecting map DNA");
   assert.ok(html.includes("Open Laboratory (L)"), "mentions opening the laboratory");
   assert.ok(html.includes("Watch Detection"), "mentions when operations unlock");
+  assert.ok(html.includes("help-host"), "operations header carries an on-demand help tooltip");
+});
+
+test("status rail bars expose on-demand floating help tooltips in both chairs", () => {
+  const pathogenHtml = ui.renderPathogenRail("status");
+  assert.ok(pathogenHtml.includes("help-host"), "pathogen stat bars host on-demand tooltips");
+  assert.ok(
+    pathogenHtml.includes("how quickly cases multiply"),
+    "infectivity tooltip explains the mechanic in plain English",
+  );
+  const cureHtml = ui.renderCureRail("status");
+  assert.ok(cureHtml.includes("help-host"), "cure response rows host on-demand tooltips");
+  assert.ok(
+    cureHtml.includes("Research capacity: the world"),
+    "research capacity tooltip explains the mechanic",
+  );
 });
