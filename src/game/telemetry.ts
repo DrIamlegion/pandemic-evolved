@@ -302,8 +302,9 @@ export function installCrashReporter(
 
   const onError = (event: ErrorEvent) => {
     const value = event.error ?? event.message ?? "an error without a message";
+    const site = event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null;
     reportCrash("error", value, {
-      stack: event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null,
+      stack: crashStack(value) ?? site,
     });
   };
   const onRejection = (event: PromiseRejectionEvent) => reportCrash("rejection", event.reason);

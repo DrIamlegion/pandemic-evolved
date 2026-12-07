@@ -445,11 +445,64 @@ test("the cure chair reads no synergies of the strain", () => {
 test("every synergy is a pair of real traits, and no trait pairs with itself", () => {
   assert.ok(evo.SYNERGIES.length >= 6 && evo.SYNERGIES.length <= 8, "six to eight pairs");
   for (const pair of evo.SYNERGIES) {
-    assert.ok(evo.NODE_BY_ID[pair.a], `${pair.id}: ${pair.a} exists`);
-    assert.ok(evo.NODE_BY_ID[pair.b], `${pair.id}: ${pair.b} exists`);
+    const a = evo.NODE_BY_ID[pair.a];
+    const b = evo.NODE_BY_ID[pair.b];
+    assert.ok(a, `${pair.id}: ${pair.a} exists`);
+    assert.ok(b, `${pair.id}: ${pair.b} exists`);
     assert.notEqual(pair.a, pair.b, `${pair.id}: two different traits`);
+    assert.equal(
+      evo.blockedBy(a, { [b.id]: true }).length,
+      0,
+      `${pair.id}: ${pair.a} and ${pair.b} must be able to coexist`,
+    );
     assert.equal(evo.synergyOf(pair.a).filter((s) => s.id === pair.id).length, 1);
   }
+});
+
+test("mutually exclusive fork siblings cannot be incubated or bought in parallel", () => {
+  const st = run();
+  st.dna = 600;
+  assert.ok(evo.expandIncubator(st));
+  assert.ok(evo.buyNode(st, "s_coughing"));
+  assert.ok(evo.startIncubation(st, "s_pneumonia"));
+  assert.equal(evo.isLocked(st, evo.NODE_BY_ID.s_bronchial), true, "sibling locks immediately");
+  assert.equal(evo.startIncubation(st, "s_bronchial"), false, "second dish cannot grow the fork sibling");
+  assert.equal(evo.buyNode(st, "s_bronchial"), false, "outright buy cannot bypass the incubating fork");
+  assert.equal(st.cultures.length, 1);
+
+  // Abandoning the dish reopens the other side of the fork.
+  evo.cancelIncubation(st, "s_pneumonia");
+  assert.equal(evo.isLocked(st, evo.NODE_BY_ID.s_bronchial), false);
+  assert.ok(evo.startIncubation(st, "s_bronchial"));
+});
+
+test("devolving the sole remaining requiresAny prerequisite is blocked until another entry is owned", () => {
+  const st = run();
+  st.dna = 600;
+  assert.ok(evo.buyNode(st, "t_air1"));
+  assert.ok(evo.buyNode(st, "n_vacc1"), "Cold-Chain Drift enters through Air 1");
+  assert.equal(evo.sellNode(st, "t_air1"), false, "cannot orphan Cold-Chain Drift");
+
+  assert.ok(evo.buyNode(st, "a_drug1"), "a second entry prerequisite is now owned");
+  assert.equal(evo.sellNode(st, "t_air1"), true, "Air 1 can now be devolved safely");
+  assert.equal(evo.sellNode(st, "a_drug1"), false, "the last remaining entry still holds");
+});
+
+test("finished runs refuse bubble pops and bench protocols", () => {
+  const st = run();
+  st.dna = 400;
+  assert.ok(evo.startIncubation(st, "t_air1"));
+  st.bubbles.push({ id: 99, regionId: st.origin, amount: 5, bornAt: 0, bornDay: 0 });
+  const puzzle = evo.alignmentPuzzle(st);
+  const target = evo.titrationTarget(st);
+  const dna = st.dna;
+  st.phase = "won";
+  st.ending = "collapse";
+
+  assert.equal(evo.popBubble(st, 99), 0);
+  assert.equal(evo.alignSequence(st, puzzle.target), false);
+  assert.equal(evo.titrateCulture(st, target.ph, target.temp), false);
+  assert.equal(st.dna, dna);
 });
 
 /* ================================================ the two optional bench protocols

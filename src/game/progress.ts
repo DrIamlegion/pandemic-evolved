@@ -23,8 +23,8 @@ export function emptyProgress(): Progress {
 }
 
 export function loadProgress(): Progress {
-  if (typeof localStorage === "undefined") return emptyProgress();
   try {
+    if (typeof localStorage === "undefined") return emptyProgress();
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyProgress();
     const parsed = JSON.parse(raw) as Partial<Progress>;
@@ -41,8 +41,8 @@ export function loadProgress(): Progress {
 }
 
 export function saveProgress(progress: Progress): void {
-  if (typeof localStorage === "undefined") return;
   try {
+    if (typeof localStorage === "undefined") return;
     localStorage.setItem(KEY, JSON.stringify(progress));
   } catch {
     // A full or blocked storage must never cost the player their run.
@@ -70,7 +70,10 @@ const CHAIN: PathogenId[] = ["bacteria", "virus", "fungus"];
  */
 export function recordWin(st: GameState): { progress: Progress; unlocked: string[] } {
   const progress = loadProgress();
-  if (st.phase !== "won") return { progress, unlocked: [] };
+  // On the world's chair the cure finishing (`phase === "lost"`) is the win, matching `outcomeOf`
+  // and `EndScreen`; checking `phase === "won"` alone rewarded cure defeats and ignored cure wins.
+  const won = st.mode === "cure" ? st.phase === "lost" : st.phase === "won";
+  if (!won) return { progress, unlocked: [] };
 
   const unlocked: string[] = [];
   progress.wins += 1;
@@ -94,7 +97,8 @@ export function recordWin(st: GameState): { progress: Progress; unlocked: string
   if (st.seed !== undefined) {
     const key = String(st.seed);
     const previous = progress.best[key];
-    if (!previous || deadPct > previous.deadPct) {
+    const better = !previous || (st.mode === "cure" ? deadPct < previous.deadPct : deadPct > previous.deadPct);
+    if (better) {
       progress.best = { ...progress.best, [key]: { deadPct, day: st.day } };
     }
   }

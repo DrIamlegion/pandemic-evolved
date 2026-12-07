@@ -34,15 +34,20 @@ export function UpdateBanner() {
 
   useEffect(() => {
     const cacheKey = "pandemic.latest-release";
-    const cached = sessionStorage.getItem(cacheKey);
+    let cached: string | null = null;
+    try {
+      cached = sessionStorage.getItem(cacheKey);
+    } catch {
+      cached = null;
+    }
     if (cached) {
       try {
         const parsed = JSON.parse(cached) as Latest;
         if (parsed.tag && newer(parsed.tag, APP_VERSION)) setLatest(parsed);
+        return;
       } catch {
         // A stale or hand-edited cache is not worth a second look: the fetch below replaces it.
       }
-      return;
     }
     const controller = new AbortController();
     fetch(GITHUB_LATEST_RELEASE_API, {
@@ -53,7 +58,11 @@ export function UpdateBanner() {
       .then((release: { tag_name?: string; html_url?: string } | null) => {
         if (!release?.tag_name || !release.html_url) return;
         const found = { tag: release.tag_name, url: release.html_url };
-        sessionStorage.setItem(cacheKey, JSON.stringify(found));
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify(found));
+        } catch {
+          // Blocked storage must not prevent showing or completing the release check.
+        }
         if (newer(found.tag, APP_VERSION)) setLatest(found);
       })
       .catch(() => {

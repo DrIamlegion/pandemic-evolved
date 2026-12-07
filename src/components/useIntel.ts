@@ -53,9 +53,10 @@ export function useIntel(st: GameState | null, bulletin: Bulletin | null): Intel
     if (Date.now() - lastCall.current < INTEL_COOLDOWN_MS) return;
     lastCall.current = Date.now();
     const id = bulletin.id;
+    const run = st;
     void requestIntel(intelSnapshot(st, edge)).then((report) => {
       if (!report || !acceptIntel(report)) return;
-      if (visible.current !== id) return;
+      if (owner.current !== run || visible.current !== id) return;
       setAttached({ id, report });
     });
   }, [st, day, bulletin]);

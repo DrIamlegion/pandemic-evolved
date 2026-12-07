@@ -118,6 +118,12 @@ function migrateState(state: GameState): GameState {
     bag.caseUnread = 0;
   }
   if (!bag.lastCulture || typeof bag.lastCulture !== "object") bag.lastCulture = null;
+  if (!bag.variant || typeof bag.variant !== "object") {
+    bag.variant = { gen: 0, name: "the original strain", escape: 0 };
+  }
+  if (typeof bag.researchCapacity !== "number" || !Number.isFinite(bag.researchCapacity)) {
+    bag.researchCapacity = 45;
+  }
   // A saved run is a player's run. Without this, a save written before the flag existed would be
   // resumed on the sweeps' one-day award clock and would never scatter a field sample — exactly the
   // v1.4 loss the longer window was added to stop.
@@ -136,6 +142,7 @@ function isPlayable(value: unknown): value is GameState {
   if (st.phase !== "playing") return false;
   if (typeof st.day !== "number" || !Number.isFinite(st.day) || st.day < 0) return false;
   if (typeof st.pathogen !== "string" || !(st.pathogen in PATHOGENS)) return false;
+  if (typeof st.difficulty !== "string" || !(st.difficulty in DIFFICULTIES)) return false;
   if (st.mode !== "pathogen" && st.mode !== "cure") return false;
   if (!st.regions || typeof st.regions !== "object") return false;
   if (typeof st.origin !== "string" || !(st.origin in REGION_BY_ID)) return false;

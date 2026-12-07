@@ -29,7 +29,11 @@ export function useBulletin(
   const [bulletin, setBulletin] = useState<Bulletin | null>(null);
 
   useEffect(() => {
-    if (!st) return;
+    if (!st) {
+      owner.current = null;
+      setBulletin(null);
+      return;
+    }
     // A new run is a new desk: the report on screen and the cursor into the old run's news both
     // belong to the run that ended, and news ids restart from one on the next one.
     if (owner.current !== st) {
