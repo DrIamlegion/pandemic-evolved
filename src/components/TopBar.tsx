@@ -25,6 +25,8 @@ interface Props {
   onTutorial?: () => void;
   /** The field report, the card the chrome's REPORT BUG chip opens. */
   onBugReport?: () => void;
+  /** Collect all pending map DNA awards and field samples in one click. */
+  onBankAllDna?: () => void;
 }
 
 const SPEED_TITLES = ["Pause (space)", "Normal speed", "Fast", "Fastest"];
@@ -45,6 +47,7 @@ export function TopBar({
   onFieldManual,
   onTutorial,
   onBugReport,
+  onBankAllDna,
 }: Props) {
   const pathogen = PATHOGENS[st.pathogen];
   const difficulty = DIFFICULTIES[st.difficulty];
@@ -54,6 +57,11 @@ export function TopBar({
   const cureText = detected ? `${st.cure.toFixed(1)}%` : `${Math.round(risk * 100)}%`;
   const rep = sitrep(st, totals);
   const finalAct = finalActStatus(st, totals);
+  const pendingDna =
+    st.mode === "pathogen"
+      ? st.bubbles.reduce((s, b) => s + b.amount, 0) +
+        st.fieldSamples.reduce((s, f) => s + f.dna, 0)
+      : 0;
 
   return (
     <header className="hud">
@@ -252,7 +260,18 @@ export function TopBar({
           <span className="hud-sitrep-tag">SITREP</span>
         )}
         <span className="hud-sitrep-line">{finalAct ? `${finalAct.headline} · ${rep.line}` : rep.line}</span>
-        <span className="hud-sitrep-next">{rep.objective}</span>
+        {pendingDna > 0 && onBankAllDna ? (
+          <button
+            type="button"
+            className="bank-all-btn"
+            onClick={onBankAllDna}
+            title="Collect every DNA award and field sample on the map (B)"
+          >
+            BANK ALL +{pendingDna} DNA [B]
+          </button>
+        ) : (
+          <span className="hud-sitrep-next">{rep.objective}</span>
+        )}
       </div>
     </header>
   );

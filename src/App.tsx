@@ -455,6 +455,8 @@ export default function App() {
         else openLab();
       } else if (key === "e") {
         openLab();
+      } else if (key === "b") {
+        handleBankAllDna();
       } else if (e.key === "Escape" && bulletin) {
         // The news desk is the world's only dismissable layer: Esc closes it, never the run.
         dismissBulletin();
@@ -671,7 +673,10 @@ export default function App() {
 
   const handleBubble = (id: number) => {
     const game = gameRef.current;
-    if (game && popBubble(game, id)) bump();
+    if (game && popBubble(game, id)) {
+      playSamplePing();
+      bump();
+    }
   };
 
   // The map's own harvest: a field sample is DNA lying in a country, paid the moment it is clicked.
@@ -679,6 +684,28 @@ export default function App() {
     const game = gameRef.current;
     if (game && collectFieldSample(game, id)) {
       playSamplePing();
+      bump();
+    }
+  };
+
+  // One-click / hotkey (B) sweep of every waiting DNA award and field sample on the map.
+  const handleBankAllDna = () => {
+    const game = gameRef.current;
+    if (!game || game.phase !== "playing" || game.mode !== "pathogen") return;
+    const before = game.dna;
+    const bubbleIds = game.bubbles.map((b) => b.id);
+    const sampleIds = game.fieldSamples.map((s) => s.id);
+    let collected = 0;
+    for (const id of bubbleIds) {
+      if (popBubble(game, id)) collected += 1;
+    }
+    for (const id of sampleIds) {
+      if (collectFieldSample(game, id)) collected += 1;
+    }
+    if (collected > 0) {
+      const gained = Math.round(game.dna - before);
+      playSamplePing();
+      emitEcho("ops", null, "DNA BANKED", `+${gained} DNA collected from ${collected} pickup${collected === 1 ? "" : "s"}`);
       bump();
     }
   };
@@ -1153,6 +1180,7 @@ export default function App() {
         onFieldManual={() => setManualOpen(true)}
         onTutorial={() => setBriefing(0)}
         onBugReport={() => setBugOpen(true)}
+        onBankAllDna={handleBankAllDna}
       />
 
       {/* Under the instrument strip and in flow: in portrait it is a line the map gives up, not a

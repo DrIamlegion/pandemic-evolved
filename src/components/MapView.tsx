@@ -1546,7 +1546,6 @@ export function MapView({
   // until it expired — visible as one pill and one collectable award where there were two.
   const awards = groupAwards(bubbles ?? []);
   const awardByRegion = new Map(awards.map((group) => [group.regionId, group]));
-  const standaloneAwards = awards.filter((group) => !labelIds.includes(group.regionId));
   const tipHasAward = Boolean(tipDef && awardByRegion.has(tipDef.id));
   const tipHasSample = Boolean(tipDef && (fieldSamples ?? []).some((s) => s.iso === tipDef.id));
   const tipBelow = Boolean(tip && tip.y < 88);
@@ -1652,43 +1651,29 @@ export function MapView({
           const def = REGION_BY_ID[id];
           const point = project(REGION_LONLAT[id]);
           if (!def || !point) return null;
-          const award = awardByRegion.get(id);
+          const hasAward = awardByRegion.has(id);
           // When `.map-tip` is already showing this region's name + readout above it,
           // hide the redundant name pill so the country is never labelled twice.
           const hideDuplicateLabel = Boolean(tipDef && tip && tipDef.id === id);
-          if (hideDuplicateLabel && !award) return null;
+          if (hideDuplicateLabel) return null;
           return (
             <div
               key={`label-${id}`}
               className="region-label-cluster"
-              style={{ left: point.x, top: point.y }}
+              style={{ left: point.x, top: hasAward ? point.y - 28 : point.y }}
             >
-              {!hideDuplicateLabel && (
-                <button
-                  type="button"
-                  className={`region-label${id === selected ? " is-selected" : ""}${
-                    id === litRegion ? " is-hover" : ""
-                  }`}
-                  onClick={() => chooseRegion(id)}
-                  onMouseEnter={() => setHover(id)}
-                  onMouseLeave={() => setHover((current) => (current === id ? null : current))}
-                  aria-pressed={id === selected}
-                >
-                  {def.name}
-                </button>
-              )}
-              {award && (
-                <button
-                  type="button"
-                  className="map-bubble is-inline"
-                  aria-label={`Collect ${award.amount} DNA`}
-                  onMouseEnter={() => setHover(id)}
-                  onMouseLeave={() => setHover((current) => (current === id ? null : current))}
-                  onClick={() => award.ids.forEach((bubbleId) => onBubbleRef.current?.(bubbleId))}
-                >
-                  <AwardBody amount={award.amount} />
-                </button>
-              )}
+              <button
+                type="button"
+                className={`region-label${id === selected ? " is-selected" : ""}${
+                  id === litRegion ? " is-hover" : ""
+                }`}
+                onClick={() => chooseRegion(id)}
+                onMouseEnter={() => setHover(id)}
+                onMouseLeave={() => setHover((current) => (current === id ? null : current))}
+                aria-pressed={id === selected}
+              >
+                {def.name}
+              </button>
             </div>
           );
         })}
@@ -1713,18 +1698,27 @@ export function MapView({
           );
         })()}
 
+        {/* Every DNA award stays pinned to its country's exact centroid — never nested inside a
+            label flex row that shifts horizontally on hover, and never triggering canvas mouseout
+            jitter while the player aims for it. */}
         {mode === "game" &&
-          standaloneAwards.map((award) => {
+          awards.map((award) => {
             const point = REGION_LONLAT[award.regionId] ? project(REGION_LONLAT[award.regionId]) : null;
             if (!point) return null;
+            const regionName = REGION_BY_ID[award.regionId]?.name ?? award.regionId;
             return (
               <button
                 key={award.regionId}
                 type="button"
                 className="map-bubble"
                 style={{ left: point.x, top: point.y }}
+                title={`Collect +${award.amount} DNA (${regionName})`}
                 aria-label={`Collect ${award.amount} DNA`}
-                onClick={() => award.ids.forEach((bubbleId) => onBubbleRef.current?.(bubbleId))}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  award.ids.forEach((bubbleId) => onBubbleRef.current?.(bubbleId));
+                }}
               >
                 <AwardBody amount={award.amount} />
               </button>
@@ -1779,9 +1773,11 @@ export function MapView({
               title={`${sample.dna} DNA · spoils in ${sample.daysLeft} ${
                 sample.daysLeft === 1 ? "day" : "days"
               }`}
-              onMouseEnter={() => setHover(sample.iso)}
-              onMouseLeave={() => setHover((current) => (current === sample.iso ? null : current))}
-              onClick={() => onSampleRef.current?.(sample.id)}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSampleRef.current?.(sample.id);
+              }}
             >
               <SampleBody amount={sample.dna} />
             </button>
