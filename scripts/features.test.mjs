@@ -310,6 +310,44 @@ test("titanIntercept prioritizes active bait traps and titanDebrief summarizes o
   assert.equal(debrief.patternLabel, "Stealth Spread");
 });
 
+test("crisis dilemmas trigger only on live runs, resolve once, and apply exact trade-offs", () => {
+  const sweepRun = sim.startGame({ ...BASE, live: false });
+  sweepRun.detectedDay = 10;
+  sweepRun.cure = 25;
+  assert.equal(
+    sim.nextDilemma(sweepRun, sim.totals(sweepRun), new Set()),
+    null,
+    "non-live balance runs must never trigger dilemmas",
+  );
+
+  const liveRun = sim.startGame({ ...BASE, live: true });
+  liveRun.detectedDay = 10;
+  liveRun.cure = 25;
+  const resolved = new Set();
+  const first = sim.nextDilemma(liveRun, sim.totals(liveRun), resolved);
+  assert.ok(first && first.id === "global-summit");
+
+  const dnaBefore = liveRun.dna;
+  const echo = sim.resolveDilemma(liveRun, first.id, "b");
+  assert.ok(echo && echo.includes("+8 DNA"));
+  assert.equal(liveRun.dna, dnaBefore + 8);
+  resolved.add(first.id);
+  assert.equal(
+    sim.nextDilemma(liveRun, sim.totals(liveRun), resolved),
+    null,
+    "resolved dilemma does not re-trigger",
+  );
+
+  const cureRun = sim.startGame({ ...BASE, mode: "cure", live: true });
+  cureRun.cure = 78;
+  cureRun.regions.usa.dormantReservoir = 40;
+  const cureResolved = new Set(["fast-track-trial", "emergency-relief"]);
+  const finalDilemma = sim.nextDilemma(cureRun, sim.totals(cureRun), cureResolved);
+  assert.ok(finalDilemma && finalDilemma.id === "final-rollout-protocol");
+  sim.resolveDilemma(cureRun, finalDilemma.id, "b");
+  assert.equal(cureRun.regions.usa.dormantReservoir, 15, "reservoir sweep cuts dormant pockets by 25");
+});
+
 test("cure sitrep never recommends a lever the current budget cannot buy", () => {
   const st = sim.startGame({ ...BASE, mode: "cure", difficulty: "normal" });
   st.researchCapacity = 30;

@@ -33,3 +33,4 @@ export { loadProgress, medalCount, medalKey, recordWin } from "../src/game/progr
 export { sitrep } from "../src/game/sitrep";
 export { titanDebrief, titanIntercept } from "../src/game/titanBrief";
 export { finalActStatus, worldEpilogue } from "../src/game/finalAct";
+export { CRISIS_DILEMMAS, nextDilemma, resolveDilemma } from "../src/game/dilemmas";

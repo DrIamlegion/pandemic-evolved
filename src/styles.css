@@ -15437,13 +15437,186 @@ a.start-manual {
   color: var(--holo);
 }
 
+/* ============================================================ crisis dilemma modal */
+
+.dilemma-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 13, 17, 0.82);
+}
+
+.dilemma-card {
+  width: min(560px, 94vw);
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--t1);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+}
+
+.dilemma-card.is-cure {
+  border-top-color: var(--holo);
+}
+
+.dl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.dl-kicker {
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--dna);
+}
+
+.dilemma-card.is-cure .dl-kicker {
+  color: var(--holo);
+}
+
+.dl-day {
+  color: var(--t3);
+  letter-spacing: 0.08em;
+}
+
+.dl-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--t1);
+}
+
+.dl-briefing {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--t2);
+}
+
+.dl-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.dl-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--t1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.dl-choice.is-cure {
+  border-left-color: var(--holo);
+}
+
+.dl-choice:hover,
+.dl-choice:focus-visible {
+  border-color: var(--dna);
+  background: rgba(34, 41, 50, 0.98);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.dl-choice.is-cure:hover,
+.dl-choice.is-cure:focus-visible {
+  border-color: var(--holo);
+}
+
+.dl-choice-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dl-choice-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: rgba(224, 130, 68, 0.2);
+  color: var(--dna);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dl-choice.is-cure .dl-choice-key {
+  background: rgba(75, 150, 230, 0.2);
+  color: var(--holo);
+}
+
+.dl-choice-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--t1);
+}
+
+.dl-choice-summary {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+
+.dl-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.dl-fx {
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dl-fx.is-good {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+.dl-fx.is-warn {
+  background: rgba(217, 72, 72, 0.18);
+  color: #fca5a5;
+}
+
+.dl-fx.is-info {
+  background: rgba(224, 130, 68, 0.16);
+  color: var(--dna);
+}
+
 @media (pointer: coarse) {
   .quick-start-btn,
   .origin-chip,
   .origin-go-btn,
   .paused-badge,
   .fs-link-btn,
-  .mastery-toggle {
+  .mastery-toggle,
+  .dl-choice {
     min-height: 44px;
   }
 }

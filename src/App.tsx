@@ -14,7 +14,10 @@ import { BugReportModal } from "./components/BugReportModal";
 import { TutorialCard } from "./components/TutorialCard";
 import { RotateHint } from "./components/RotateHint";
 import { HelpTip } from "./components/HelpTip";
+import { DilemmaModal } from "./components/DilemmaModal";
 import { titanIntercept } from "./game/titanBrief";
+import { nextDilemma, resolveDilemma } from "./game/dilemmas";
+import type { CrisisDilemma } from "./game/dilemmas";
 import { backBriefing, loadBriefing, nextBriefing, saveBriefing } from "./game/tutorial";
 import { DISCORD_INVITE_URL } from "./config";
 import { browserSummary } from "./bugReport";
@@ -150,6 +153,9 @@ export default function App() {
   // The first-run briefing: null while it is closed, otherwise the step on screen. The step lives
   // here and the dismissed flag in localStorage, so a replay does not re-enable the auto-open.
   const [briefing, setBriefing] = useState<number | null>(null);
+  // Mid/endgame deterministic Crisis Dilemma waiting on the player's decision.
+  const [dilemma, setDilemma] = useState<CrisisDilemma | null>(null);
+  const resolvedDilemmasRef = useRef<Set<string>>(new Set());
   // A fixture is a link under review, not the player's run: it is never written over their save.
   const fixtureRef = useRef(false);
   // The last order, for the map's ripple and its BSL-4 readout. It is view state, not run state: the
@@ -243,6 +249,7 @@ export default function App() {
           speed > 0 &&
           !(page === "lab" && st.mode !== "cure") &&
           !covert &&
+          !dilemma &&
           !caseOpen &&
           !manualOpen &&
           !bugOpen
@@ -278,7 +285,7 @@ export default function App() {
     }, 120);
 
     return () => window.clearInterval(id);
-  }, [speed, page, covert, caseOpen, manualOpen, bugOpen]);
+  }, [speed, page, covert, dilemma, caseOpen, manualOpen, bugOpen]);
 
   // Dev entry: ?seed=…&day=… boots a reproducible state instead of the start
   // screen, so a UI state can be reviewed without playing up to it.
@@ -470,6 +477,8 @@ export default function App() {
     // The drawer, the terminal and the lab's reading belong to a run: a new one opens clean.
     setCaseOpen(false);
     setCovert(null);
+    setDilemma(null);
+    resolvedDilemmasRef.current = new Set();
     setLabTrait(null);
     setPage("world");
     // First run on this browser, and only that one: a dismissed briefing stays dismissed.
@@ -491,6 +500,8 @@ export default function App() {
     setSpeed(0);
     setCaseOpen(false);
     setCovert(null);
+    setDilemma(null);
+    resolvedDilemmasRef.current = new Set();
     setLabTrait(null);
     if (saved.mode === "cure") setPage("world");
     if (!loadBriefing().done) setBriefing(0);
@@ -713,6 +724,8 @@ export default function App() {
     recordedRef.current = false;
     setReplaying(false);
     setUnlocked([]);
+    setDilemma(null);
+    resolvedDilemmasRef.current = new Set();
     setSelected(null);
     setSpeed(1);
     // Everything the last run had open is closed with it: the drawer, the covert terminal, the lab's
@@ -738,6 +751,29 @@ export default function App() {
     const won = game.mode === "cure" ? game.phase === "lost" : game.phase === "won";
     setUnlocked(won ? recordWin(game).unlocked : []);
   }, [phase]);
+
+  // Mid/endgame Crisis Dilemmas: trigger deterministically once per threshold in live runs.
+  useEffect(() => {
+    const game = gameRef.current;
+    if (
+      !game ||
+      !game.live ||
+      game.phase !== "playing" ||
+      fixtureRef.current ||
+      replaying ||
+      dilemma ||
+      covert ||
+      page !== "world"
+    ) {
+      return;
+    }
+    const next = nextDilemma(game, totals(game), resolvedDilemmasRef.current);
+    if (next) {
+      resolvedDilemmasRef.current.add(next.id);
+      playAlertPulse();
+      setDilemma(next);
+    }
+  }, [rev, dilemma, covert, replaying, page]);
 
   if (!st) {
     return (
@@ -789,6 +825,21 @@ export default function App() {
       onSample={handleSample}
     />
   );
+
+  const handleDilemmaChoice = (choiceId: "a" | "b") => {
+    const game = gameRef.current;
+    if (!game || !dilemma) {
+      setDilemma(null);
+      return;
+    }
+    const title = dilemma.title;
+    const echo = resolveDilemma(game, dilemma.id, choiceId);
+    setDilemma(null);
+    if (echo) {
+      emitEcho(game.mode === "cure" ? "cure" : "ops", null, title, echo);
+      bump();
+    }
+  };
 
   // Once the run is over the result card owns the screen; the world behind it
   // goes inert so Tab cannot walk into the map, the rail or the chrome.
@@ -922,7 +973,7 @@ export default function App() {
     return (
       <div
         className="game game-open"
-        inert={runOver || Boolean(covert) || manualOpen || bugOpen || undefined}
+        inert={runOver || Boolean(covert) || Boolean(dilemma) || manualOpen || bugOpen || undefined}
       >
         <LiveRegion text={bulletin?.text ?? ""} />
         {covert && (
@@ -1060,12 +1111,16 @@ export default function App() {
         )}
         {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
         {bugOpen && <BugReportModal st={st} onClose={() => setBugOpen(false)} />}
+        {dilemma && <DilemmaModal dilemma={dilemma} day={st.day} onChoose={handleDilemmaChoice} />}
       </div>
     );
   }
 
   return (
-    <div className="game" inert={runOver || Boolean(covert) || manualOpen || bugOpen || undefined}>
+    <div
+      className="game"
+      inert={runOver || Boolean(covert) || Boolean(dilemma) || manualOpen || bugOpen || undefined}
+    >
       <LiveRegion text={bulletin?.text ?? ""} />
       {covert && (
         <InfiltrationModal
@@ -1187,6 +1242,7 @@ export default function App() {
       )}
       {manualOpen && <FieldManualModal onClose={() => setManualOpen(false)} />}
       {bugOpen && <BugReportModal st={st} onClose={() => setBugOpen(false)} />}
+      {dilemma && <DilemmaModal dilemma={dilemma} day={st.day} onChoose={handleDilemmaChoice} />}
     </div>
   );
 }
