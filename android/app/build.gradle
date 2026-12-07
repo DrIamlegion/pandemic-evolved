@@ -19,6 +19,17 @@ def appVersionCode = System.getenv("APP_VERSION_CODE")?.trim()
 def appVersionCodeNum = appVersionCode ? appVersionCode.toInteger() : 1
 def appVersionName = System.getenv("APP_VERSION")?.trim() ?: "0.0.0"
 
+// Optional persistent release keystore provided by CI secrets so Android players can upgrade APKs
+// in place without uninstalling (which would wipe local saves and mastery medals). Forks and local
+// builds without these env vars fall back to the debug keystore automatically.
+def releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim()
+def releaseStorePass = System.getenv("ANDROID_KEYSTORE_PASSWORD")?.trim()
+def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")?.trim()
+def releaseKeyPass = System.getenv("ANDROID_KEY_PASSWORD")?.trim()
+def hasReleaseKeystore = Boolean.valueOf(
+    (releaseStorePath && file(releaseStorePath).exists() && releaseStorePass && releaseKeyAlias && releaseKeyPass) as boolean
+)
+
 android {
     namespace = "io.github.driamlegion.pandemic_evolved"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -34,13 +45,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile file(releaseStorePath)
+                storeType "PKCS12"
+                storePassword releaseStorePass
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPass
+            }
+        }
+    }
     buildTypes {
         release {
-            // Signed with the debug key on purpose: every APK this repository publishes is a
-            // side-loadable preview of the web build, not a Play Store upload, and a release that
-            // needs a keystore in GitHub Secrets could not be built by a fork. Swap this line for a
-            // real `signingConfigs.release` the day there is a store listing.
-            signingConfig signingConfigs.debug
+            // Use the persistent release keystore when provided by GitHub Secrets so players can
+            // install newer APKs directly over older ones without losing saved progress; fall back
+            // to debug signing on forks or local unsigned builds.
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
             // MapLibre and React are already shipped minified; R8 over the WebView shell only made
             // the build slower and the stack traces unreadable.
             minifyEnabled false

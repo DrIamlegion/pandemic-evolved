@@ -77,16 +77,40 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:?no Android SDK on this runner}"
           ls "$ANDROID_HOME/platforms" 2>/dev/null || true
 
+      - name: Decode persistent release keystore (if configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            ks_path="${RUNNER_TEMP}/pandemic-evolved-release.p12"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks_path"
+            keytool -list -storetype PKCS12 -keystore "$ks_path" -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+            echo "ANDROID_KEYSTORE_PATH=$ks_path" >> "$GITHUB_ENV"
+            echo "Persistent release keystore verified (alias: $KEY_ALIAS)"
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set — falling back to ephemeral debug keystore"
+          fi
+
       - name: Build the release APK
         env:
           APP_VERSION: ${{ inputs.tag || github.ref_name }}
           APP_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           export APP_VERSION="${APP_VERSION#v}"
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/pandemic-evolved-release.p12"
 
       - name: Name the APK after the release
         run: cp android/app/build/outputs/apk/release/app-release.apk "pandemic-evolved-${TAG}.apk"
