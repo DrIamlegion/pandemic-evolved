@@ -1535,8 +1535,11 @@ export function MapView({
   // A flat map has no far hemisphere: once the reader has zoomed past the
   // world overview, every region can carry its label. At the overview only the
   // active places are named, so the plate stays readable.
+  // Hovered regions already display their name inside `.map-tip`, so we do not add
+  // a second pill for hover alone — that avoids duplicate names and keeps standalone
+  // DNA bubbles anchored under the pointer instead of jumping sideways on hover.
   const labelIds = Object.keys(REGION_LONLAT).filter(
-    (id) => id === selected || id === litRegion || id === origin || zoom >= 1.65,
+    (id) => id === selected || id === preview || id === origin || zoom >= 1.65,
   );
   // One badge per country: awards spawn per region per day and live for two or three days, so a
   // country routinely holds two at once. Keyed by region, the newest used to hide the older one
@@ -1544,6 +1547,9 @@ export function MapView({
   const awards = groupAwards(bubbles ?? []);
   const awardByRegion = new Map(awards.map((group) => [group.regionId, group]));
   const standaloneAwards = awards.filter((group) => !labelIds.includes(group.regionId));
+  const tipHasAward = Boolean(tipDef && awardByRegion.has(tipDef.id));
+  const tipHasSample = Boolean(tipDef && (fieldSamples ?? []).some((s) => s.iso === tipDef.id));
+  const tipBelow = Boolean(tip && tip.y < 88);
   const hotspots =
     mode === "game" && states
       ? Object.entries(REGION_LONLAT).flatMap(([id, point]) => {
@@ -1647,24 +1653,30 @@ export function MapView({
           const point = project(REGION_LONLAT[id]);
           if (!def || !point) return null;
           const award = awardByRegion.get(id);
+          // When `.map-tip` is already showing this region's name + readout above it,
+          // hide the redundant name pill so the country is never labelled twice.
+          const hideDuplicateLabel = Boolean(tipDef && tip && tipDef.id === id);
+          if (hideDuplicateLabel && !award) return null;
           return (
             <div
               key={`label-${id}`}
               className="region-label-cluster"
               style={{ left: point.x, top: point.y }}
             >
-              <button
-                type="button"
-                className={`region-label${id === selected ? " is-selected" : ""}${
-                  id === litRegion ? " is-hover" : ""
-                }`}
-                onClick={() => chooseRegion(id)}
-                onMouseEnter={() => setHover(id)}
-                onMouseLeave={() => setHover((current) => (current === id ? null : current))}
-                aria-pressed={id === selected}
-              >
-                {def.name}
-              </button>
+              {!hideDuplicateLabel && (
+                <button
+                  type="button"
+                  className={`region-label${id === selected ? " is-selected" : ""}${
+                    id === litRegion ? " is-hover" : ""
+                  }`}
+                  onClick={() => chooseRegion(id)}
+                  onMouseEnter={() => setHover(id)}
+                  onMouseLeave={() => setHover((current) => (current === id ? null : current))}
+                  aria-pressed={id === selected}
+                >
+                  {def.name}
+                </button>
+              )}
               {award && (
                 <button
                   type="button"
@@ -1790,8 +1802,13 @@ export function MapView({
 
         {tipDef && tip && (
           <div
-            className="map-tip"
-            style={{ left: tip.x, top: tip.y - 18 }}
+            className={`map-tip${tipBelow ? " is-below" : ""}`}
+            style={{
+              left: tip.x,
+              top: tipBelow
+                ? tip.y + (tipHasSample ? 50 : tipHasAward ? 32 : 20)
+                : tip.y - (tipHasAward ? 34 : 22),
+            }}
             role="tooltip"
             aria-hidden="true"
           >

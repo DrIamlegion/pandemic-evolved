@@ -9659,6 +9659,16 @@ button {
   pointer-events: none;
 }
 
+.map-tip.is-below {
+  transform: translate(-50%, 0);
+}
+
+/* Keep collectable DNA bubbles and field samples visually above hover tooltips */
+.map-bubble,
+.map-sample {
+  z-index: 7;
+}
+
 .map-tip-name {
   color: #f0f4f8;
   font: 600 11px/1.3 ui-sans-serif, system-ui, sans-serif;
