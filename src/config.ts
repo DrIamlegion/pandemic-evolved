@@ -6,7 +6,7 @@
  * may ever hold a token, a webhook URL or a client secret, because everything in `src/` ships in
  * the bundle the player downloads.
  */
-export const APP_VERSION = "v1.5.1";
+export const APP_VERSION = "v1.5.2";
 export const GITHUB_REPO_URL = "https://github.com/DrIamlegion/pandemic-evolved";
 export const GITHUB_ISSUES_URL = `${GITHUB_REPO_URL}/issues/new`;
 /** Where a phone gets the native build, and what the start screen asks for a newer one. */
