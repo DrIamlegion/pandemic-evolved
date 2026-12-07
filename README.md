@@ -1,4 +1,4 @@
-<h1 align="center">Pandemic: Evolved <sub>v1.5.1</sub></h1>
+<h1 align="center">Pandemic: Evolved <sub>v1.5.2</sub></h1>
 
 <p align="center"><strong>Evolve a pathogen, outrun the cure — the whole outbreak runs in your browser tab.</strong></p>
 
@@ -75,6 +75,23 @@
   orientations.
 
 [v1.5.1 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.5.1)
+
+## What's new in v1.5.2
+
+- **Cure-mode unlocks fixed.** Winning as the Cure chair now unlocks genes and difficulties as intended,
+  and losing as the Cure chair no longer grants progression rewards.
+- **Reachable Necrotic Interface synergy.** `Necrotic Interface` now pairs Haemophilia with Necrosis
+  instead of two mutually exclusive symptom branches, so the synergy can actually be unlocked in play.
+- **Fork incubation and devolution guards.** Mutually exclusive fork siblings can no longer bypass their
+  lock through a second incubation dish, traits required by downstream `requiresAny` children can no
+  longer be devolved when they are the sole remaining prerequisite, and post-game actions cannot
+  modify a finished run.
+- **UI, daily-seed and storage hardening.** Opening `#lab` in Cure mode no longer freezes the simulation,
+  the daily seed plan now works without `crypto.subtle` (pure-JS SHA-256 fallback), `localStorage` and
+  `sessionStorage` failures degrade gracefully, legacy saves with invalid difficulty are repaired on
+  load, and crash telemetry keeps full `Error.stack` traces.
+
+[v1.5.2 release notes](https://github.com/DrIamlegion/pandemic-evolved/releases/tag/v1.5.2)
 
 ## Take It & Make It Your Own (Open Base)
 
