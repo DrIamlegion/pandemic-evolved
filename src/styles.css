@@ -15671,7 +15671,9 @@ a.start-manual {
   .paused-badge,
   .fs-link-btn,
   .mastery-toggle,
-  .dl-choice {
+  .dl-choice,
+  .bank-all-btn {
     min-height: 44px;
+    min-width: 44px;
   }
 }
