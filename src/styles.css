@@ -15321,6 +15321,7 @@ a.start-manual {
 
 /* BSL-4 Mastery Completion Grid on StartScreen */
 .mastery-box {
+  flex-shrink: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel-2);
