@@ -640,13 +640,55 @@ export function SidePanel({
     </div>
   );
 
+  const showEarlyOps = st.mode === "pathogen" && st.credits === 0 && st.detectedDay === null;
+  const showPathogenGuide = st.mode === "pathogen" && st.day < 30 && traits === 0;
+  const showCureGuide = st.mode === "cure" && st.day < 20 && st.cure < 5;
+
+  const firstStepsCard = showPathogenGuide ? (
+    <div className="first-steps" aria-label="First steps">
+      <div className="fs-head">
+        <span className="fs-kicker">FIRST STEPS</span>
+        <span className="fs-sub">DAY {st.day}</span>
+      </div>
+      <ol className="fs-list">
+        <li className={st.dna >= 12 || st.day >= 4 ? "is-done" : ""}>
+          <b>Collect DNA</b> — click pulsing helix icons on the map.
+        </li>
+        <li className={traits > 0 || st.cultures.length > 0 ? "is-done" : ""}>
+          <b>Open Laboratory (L)</b> — evolve your first Transmission trait.
+        </li>
+        <li>
+          <b>Watch Detection</b> — Operations below unlock once the cure begins.
+        </li>
+      </ol>
+    </div>
+  ) : showCureGuide ? (
+    <div className="first-steps is-cure" aria-label="First steps">
+      <div className="fs-head">
+        <span className="fs-kicker">FIRST STEPS</span>
+        <span className="fs-sub">DAY {st.day}</span>
+      </div>
+      <ol className="fs-list">
+        <li className={st.researchCapacity > 50 ? "is-done" : ""}>
+          <b>Fund the Labs</b> below to accelerate global cure research.
+        </li>
+        <li>
+          <b>Click an infected country</b> on the map to Vaccinate or Close Borders.
+        </li>
+      </ol>
+    </div>
+  ) : null;
+
   const operations = (
-    <div className="ops">
+    <div className={`ops${showEarlyOps ? " is-early" : ""}`}>
       <div className="ls-head">
         <span className="ls-title">OPERATIONS</span>
         <span className="ls-traits">
-          {st.credits} credit{st.credits === 1 ? "" : "s"}
-          {st.attention >= 0.3 && ` · ${Math.round(st.attention * 100)}% watched`}
+          {showEarlyOps
+            ? "0 credits · unlocks later"
+            : `${st.credits} credit${st.credits === 1 ? "" : "s"}${
+                st.attention >= 0.3 ? ` · ${Math.round(st.attention * 100)}% watched` : ""
+              }`}
         </span>
       </div>
       <ul className="ops-rows">
@@ -1171,7 +1213,19 @@ export function SidePanel({
                 {st.mode === "pathogen" && genomeSummary}
               </>
             )}
-            {section === "actions" && (st.mode === "cure" ? responseActions : <>{sporeButton}{operations}</>)}
+            {section === "actions" &&
+              (st.mode === "cure" ? (
+                <>
+                  {firstStepsCard}
+                  {responseActions}
+                </>
+              ) : (
+                <>
+                  {firstStepsCard}
+                  {sporeButton}
+                  {operations}
+                </>
+              ))}
             {section === "region" && regionDossier}
           </div>
           <WorldSummary cure={st.cure} immune={summaryImmune} infected={summaryInfected} />

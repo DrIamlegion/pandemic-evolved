@@ -38,6 +38,14 @@ import type {
 
 const PATHOGEN_ORDER: PathogenId[] = ["bacteria", "virus", "fungus"];
 const DIFFICULTY_ORDER: DifficultyId[] = ["casual", "normal", "brutal"];
+const QUICK_ORIGINS: Array<{ id: string; label: string }> = [
+  { id: "india", label: "India" },
+  { id: "china", label: "China" },
+  { id: "northafrica", label: "N. Africa" },
+  { id: "usa", label: "USA" },
+  { id: "brazil", label: "Brazil" },
+];
+const DEFAULT_QUICK_ORIGIN = "india";
 // The list beside the map answers the same question the map does. It is the only picker that
 // survives a tab where MapLibre never starts (no WebGL, a blocked worker, a cold tile server),
 // so a run can always be begun instead of the start button staying disabled forever.
@@ -226,6 +234,40 @@ export function StartScreen({
             </p>
           </div>
 
+          {/* One-click entry: new players can jump straight in with Quick Start, or join today's
+              shared community run via Daily Seed, without filling out every form field first. */}
+          <div className="quick-launch">
+            <button
+              type="button"
+              className={`quick-start-btn${mode === "cure" ? " is-cure" : ""}`}
+              disabled={badSeed}
+              onClick={() =>
+                onStart(
+                  beginConfig({
+                    name,
+                    pathogen,
+                    difficulty,
+                    origin: origin ?? DEFAULT_QUICK_ORIGIN,
+                    genes,
+                    scenario,
+                    seed,
+                    mode,
+                    manifesto,
+                  }),
+                )
+              }
+              title={`Launch immediately in ${REGION_BY_ID[origin ?? DEFAULT_QUICK_ORIGIN].name}`}
+            >
+              <span className="quick-start-play" aria-hidden="true">
+                ▶
+              </span>
+              {mode === "cure" ? "QUICK RESPONSE" : "QUICK START"}
+              <span className="quick-start-sub">
+                {REGION_BY_ID[origin ?? DEFAULT_QUICK_ORIGIN].name}
+              </span>
+            </button>
+          </div>
+
           {/* One click on the bot's own run: the seed, pathogen, difficulty and patient zero the
               `#📅-daily-seed` post names, so the community plays the same world instead of a
               nearby one. It starts as an outbreak because that is the chair the bot's link opens. */}
@@ -270,26 +312,29 @@ export function StartScreen({
             </span>
           </div>
 
-          {/* The record is a strip, not a page: four numbers a returning player reads in a second. */}
-          <div className="sr-strip" aria-label="Service record">
-            <span className="sr-tag">SERVICE RECORD</span>
-            <span className="sr-cell">
-              <b>{career.runs}</b> RUNS
-            </span>
-            <span className="sr-cell">
-              <b>{career.wins}</b> WINS
-            </span>
-            <span className="sr-cell">
-              <b>{career.losses}</b> LOST
-            </span>
-            <span className="sr-cell">
-              <b>{career.bestDay === null ? "—" : career.bestDay}</b> BEST DAY
-            </span>
-            <span className="sr-seats">
-              OUTBREAK {career.seats.pathogen.wins}/{career.seats.pathogen.runs} · RESPONSE{" "}
-              {career.seats.cure.wins}/{career.seats.cure.runs}
-            </span>
-          </div>
+          {/* The record is for returning players: hiding an all-zero strip on arrival keeps the
+              first impression focused on launching a run instead of reading empty stats. */}
+          {career.runs > 0 && (
+            <div className="sr-strip" aria-label="Service record">
+              <span className="sr-tag">SERVICE RECORD</span>
+              <span className="sr-cell">
+                <b>{career.runs}</b> RUNS
+              </span>
+              <span className="sr-cell">
+                <b>{career.wins}</b> WINS
+              </span>
+              <span className="sr-cell">
+                <b>{career.losses}</b> LOST
+              </span>
+              <span className="sr-cell">
+                <b>{career.bestDay === null ? "—" : career.bestDay}</b> BEST DAY
+              </span>
+              <span className="sr-seats">
+                OUTBREAK {career.seats.pathogen.wins}/{career.seats.pathogen.runs} · RESPONSE{" "}
+                {career.seats.cure.wins}/{career.seats.cure.runs}
+              </span>
+            </div>
+          )}
 
           <div className="field">
             <label className="field-label" htmlFor="strain">
@@ -555,6 +600,20 @@ export function StartScreen({
                 that still works when the map cannot start, so it must never be scrolled away. */}
             <div className="field origin-field">
               <span className="field-label">Origin country</span>
+              <div className="origin-chips" role="group" aria-label="Suggested origins">
+                {QUICK_ORIGINS.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`origin-chip${origin === id ? " active" : ""}`}
+                    aria-pressed={origin === id}
+                    title={REGION_BY_ID[id].name}
+                    onClick={() => setOrigin(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <select
                 className="field-input origin-select"
                 aria-label="Origin country"
@@ -644,13 +703,29 @@ export function StartScreen({
             mode="setup"
             onSelect={setOrigin}
           />
-          <div className="origin-hint">
+          <div className={`origin-hint${origin ? " is-picked" : " is-prompt"}`}>
             {origin ? (
               <>
-                Origin: <b>{REGION_BY_ID[origin].name}</b> — click another country to change it
+                <span>
+                  Origin: <b>{REGION_BY_ID[origin].name}</b>
+                </span>
+                <button
+                  type="button"
+                  className={`origin-go-btn${mode === "cure" ? " is-cure" : ""}`}
+                  disabled={badSeed}
+                  onClick={() =>
+                    onStart(
+                      beginConfig({ name, pathogen, difficulty, origin, genes, scenario, seed, mode, manifesto }),
+                    )
+                  }
+                >
+                  ▶ {mode === "cure" ? "LAUNCH RESPONSE" : "BEGIN OUTBREAK"}
+                </button>
               </>
             ) : (
-              "Click a country on the map, or choose one from the origin list"
+              <>
+                <b>STEP 1</b> · Click any country on the map — or press <b>Quick Start</b>
+              </>
             )}
           </div>
         </div>

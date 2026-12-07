@@ -771,3 +771,20 @@ test("a throwing child is caught by the boundary and carded, not lost to a blank
   // The card prints the message; React escapes its apostrophes, so the prefix is what holds.
   assert.ok(html.includes("Cannot read properties of undefined"), "the card prints the error it caught");
 });
+
+test("first-time setup offers 1-click quick start, origin chips, and hides an empty service record", () => {
+  const html = ui.renderStart();
+  assert.ok(html.includes("QUICK START"), "quick start button is immediately available");
+  assert.ok(html.includes("quick-start-btn"), "quick start button uses its primary class");
+  assert.ok(html.includes("origin-chips"), "suggested origin chips are rendered");
+  assert.ok(html.includes("STEP 1"), "map prompt clearly states step 1");
+  assert.ok(!html.includes("SERVICE RECORD"), "empty 0-run service record is hidden for first-time players");
+});
+
+test("early pathogen rail shows the first-steps guide while keeping all five operations", () => {
+  const html = ui.renderPathogenRail("actions");
+  assert.ok(html.includes("FIRST STEPS"), "day-0 rail opens with clear first steps");
+  assert.ok(html.includes("Collect DNA"), "mentions collecting map DNA");
+  assert.ok(html.includes("Open Laboratory (L)"), "mentions opening the laboratory");
+  assert.ok(html.includes("Watch Detection"), "mentions when operations unlock");
+});

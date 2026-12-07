@@ -1013,7 +1013,16 @@ export default function App() {
             onClose={dismissBulletin}
             dormant={runOver}
           />
-          {speed === 0 && <div className="paused-badge">PAUSED</div>}
+          {speed === 0 && (
+            <button
+              type="button"
+              className="paused-badge"
+              onClick={() => setSpeed(1)}
+              title="Resume simulation (Space)"
+            >
+              ▶ PAUSED — CLICK TO PLAY
+            </button>
+          )}
         </div>
         {(st.phase === "won" || st.phase === "lost") && (
           <EndScreen
@@ -1110,7 +1119,16 @@ export default function App() {
             besideCard
             dormant={runOver}
           />
-          {speed === 0 && <div className="paused-badge">PAUSED</div>}
+          {speed === 0 && (
+            <button
+              type="button"
+              className="paused-badge"
+              onClick={() => setSpeed(1)}
+              title="Resume simulation (Space)"
+            >
+              ▶ PAUSED — CLICK TO PLAY
+            </button>
+          )}
         </div>
 
         <SidePanel

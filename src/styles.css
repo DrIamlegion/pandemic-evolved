@@ -14771,3 +14771,255 @@ a.start-manual {
   font: 500 12px/1.55 var(--mono);
   color: var(--muted);
 }
+
+/* ============================================================ first-60-seconds onboarding */
+
+.quick-launch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quick-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 14px;
+  border: 1px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--dna);
+  color: #101317;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.quick-start-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.quick-start-btn:focus-visible {
+  outline: 2px solid var(--holo);
+  outline-offset: 2px;
+}
+
+.quick-start-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quick-start-btn.is-cure {
+  border-color: var(--holo);
+  background: var(--holo);
+  color: #101317;
+}
+
+.quick-start-play {
+  font-size: 11px;
+}
+
+.quick-start-sub {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(16, 19, 23, 0.22);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.origin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.origin-chip {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--t2);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.origin-chip:hover {
+  border-color: var(--dna);
+  color: var(--t1);
+}
+
+.origin-chip.active {
+  border-color: var(--dna);
+  background: rgba(224, 130, 68, 0.16);
+  color: var(--t1);
+}
+
+.origin-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+}
+
+.origin-hint.is-prompt {
+  border-color: rgba(224, 130, 68, 0.55);
+  color: var(--t1);
+  background: rgba(23, 28, 34, 0.94);
+}
+
+.origin-hint.is-picked {
+  border-color: rgba(224, 130, 68, 0.7);
+  background: rgba(23, 28, 34, 0.96);
+  color: var(--t1);
+  padding: 6px 8px 6px 14px;
+}
+
+.origin-go-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1px solid var(--dna);
+  border-radius: 4px;
+  background: var(--dna);
+  color: #101317;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.origin-go-btn.is-cure {
+  border-color: var(--holo);
+  background: var(--holo);
+}
+
+.origin-go-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.paused-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  border-color: var(--dna);
+  background: rgba(23, 28, 34, 0.95);
+  color: var(--dna);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.paused-badge:hover {
+  background: var(--dna);
+  color: #101317;
+}
+
+.paused-badge:focus-visible {
+  outline: 2px solid var(--holo);
+  outline-offset: 2px;
+}
+
+/* Visually quiet secondary chrome links so vitals and speed controls lead the top bar. */
+.hud-brand-row .hud-brand-link {
+  opacity: 0.78;
+}
+
+.hud-brand-row .hud-brand-link:hover,
+.hud-brand-row .hud-brand-link:focus-visible {
+  opacity: 1;
+}
+
+/* Day-1 Mission Guide card in the Actions rail */
+.first-steps {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(224, 130, 68, 0.42);
+  border-left: 3px solid var(--dna);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+
+.first-steps.is-cure {
+  border-color: rgba(75, 150, 230, 0.42);
+  border-left-color: var(--holo);
+}
+
+.fs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.fs-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--dna);
+}
+
+.first-steps.is-cure .fs-kicker {
+  color: var(--holo);
+}
+
+.fs-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t3);
+}
+
+.fs-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--t2);
+}
+
+.fs-list b {
+  color: var(--t1);
+}
+
+.fs-list li.is-done {
+  color: var(--t3);
+  text-decoration: line-through;
+}
+
+.ops.is-early .ops-rows {
+  opacity: 0.62;
+  transition: opacity 160ms ease;
+}
+
+.ops.is-early .ops-rows:hover {
+  opacity: 0.92;
+}
+
+@media (pointer: coarse) {
+  .quick-start-btn,
+  .origin-chip,
+  .origin-go-btn,
+  .paused-badge {
+    min-height: 44px;
+  }
+}

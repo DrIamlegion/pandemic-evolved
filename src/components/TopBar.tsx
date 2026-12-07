@@ -203,9 +203,10 @@ export function TopBar({
                 className={`hud-chip speed-btn${speed === s ? " active" : ""}`}
                 onClick={() => onSpeed(s)}
                 title={SPEED_TITLES[s]}
+                aria-label={SPEED_TITLES[s]}
                 aria-pressed={speed === s}
               >
-                {s}
+                {s === 0 ? "❚❚" : `×${s}`}
               </button>
             ))}
           </div>
