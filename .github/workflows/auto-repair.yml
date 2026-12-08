@@ -138,8 +138,13 @@ jobs:
       # npm blocks lifecycle scripts by default now, and `@opencode/cli` fetches its runtime in
       # `postinstall`. Without `--allow-scripts` the CLI prints nothing and a run sits there until
       # the job timeout: that is what ate the forty-five minutes on the second dry run.
+      # Both halves matter. A skipped step writes no outputs at all, and `'' != 'none'` is true,
+      # so the provider test alone would run this install and the smoke test with an empty
+      # candidate list whenever the in-flight guard had already short-circuited the provider
+      # step: a red run, and a "repair did not finish" comment on an issue whose fix is already
+      # an open pull request. Every step after the provider question asks about both.
       - name: Install the repair agent
-        if: steps.provider.outputs.provider != 'none'
+        if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
         run: npm install --global --allow-scripts=@opencode/cli @opencode/cli
 
       # Two dry runs earned this step. The first failed in four seconds on a model id opencode did
@@ -149,7 +154,7 @@ jobs:
       # is trusted with a branch.
       - name: Does the model answer?
         id: smoke
-        if: steps.provider.outputs.provider != 'none'
+        if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
         # A smoke test that can hang is not a smoke test: it answers in seconds or it fails here.
         timeout-minutes: 4
         env:
@@ -175,7 +180,7 @@ jobs:
       # invent one: say so once and leave the build green, the same way the missing-key path does.
       - name: Is there anything to reproduce?
         id: repro
-        if: steps.provider.outputs.provider != 'none'
+        if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
         run: |
           set -euo pipefail
           body=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')
@@ -201,7 +206,7 @@ jobs:
           BODY
           echo "auto-repair: #${ISSUE} has no replay command — asked for one"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.repro.outputs.run == 'yes'
         with:
           ref: main
@@ -209,7 +214,7 @@ jobs:
           # detached one-commit checkout.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.repro.outputs.run == 'yes'
         with:
           node-version: 24
@@ -309,7 +314,7 @@ jobs:
       # second dry run cancelled the job, and a cancellation does not satisfy `failure()`, so the
       # issue was left with no message at all about why nothing happened.
       - name: Say what happened when the repair failed
-        if: (failure() || cancelled()) && steps.provider.outputs.provider != 'none'
+        if: (failure() || cancelled()) && steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
         run: |
           set -euo pipefail
           comment=/tmp/auto-repair-failure.md
