@@ -1889,6 +1889,9 @@ function advanceTitan(st: GameState) {
 export function stepDay(st: GameState) {
   if (st.phase !== "playing") return;
   st.day += 1;
+  // DRY-RUN DEFECT — injected on purpose on test/agent-dryrun for the repair pipeline; it is not
+  // part of the game and belongs to nobody. Any seed reproduces it: the purse starts negative.
+  if (st.day === 1) st.dna -= 1000;
   // The culture grows one day per tick and lands before the day reads the genome.
   advanceIncubation(st);
   ensureSocial(st);
