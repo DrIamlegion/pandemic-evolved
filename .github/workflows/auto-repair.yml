@@ -53,7 +53,8 @@ jobs:
   repair:
     if: contains(github.event.issue.labels.*.name, 'auto-bug')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Above the step budget below plus the install, smoke and pull-request steps around it.
+    timeout-minutes: 70
     env:
       # A PAT is preferred only because a `GITHUB_TOKEN` push cannot start the gate; see note 1.
       GH_TOKEN: ${{ secrets.AUTO_REPAIR_TOKEN || github.token }}
@@ -255,8 +256,12 @@ jobs:
       - name: Reproduce, fix, test and open the pull request
         if: steps.repro.outputs.run == 'yes'
         # A repair that needs longer than this is not a repair; the step budget is what stops an
-        # agent wandering instead of the 45-minute job timeout taking the whole run with it.
-        timeout-minutes: 25
+        # agent wandering instead of the job timeout taking the whole run with it. It was 25 until
+        # the first dry run that had something to fix (run 48137594175): the agent reproduced the
+        # defect, found the commit that introduced it and was still writing the regression test
+        # when the budget ran out on the free Flash model. 40 leaves room for one slow repair
+        # without letting a loop run for an hour.
+        timeout-minutes: 40
         env:
           PROVIDER: ${{ steps.provider.outputs.provider }}
           MODEL: ${{ steps.smoke.outputs.model }}
