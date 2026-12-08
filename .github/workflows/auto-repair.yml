@@ -273,7 +273,10 @@ jobs:
 
           # Sharing off and no directory escape: the agent works in this checkout or not at all.
           export OPENCODE_CONFIG_CONTENT='{"share":"disabled","permission":{"external_directory":"deny","doom_loop":"deny"}}'
-          opencode run --standalone --auto ${MODEL:+--model "$MODEL"} "$prompt"
+          # Tee'd, because the failure comment quotes this log. Without it the only log in the
+          # workspace was the smoke test's, so a run that died inside the agent printed `OK` under
+          # "What the agent last said" — the one message that makes a failure read as a success.
+          opencode run --standalone --auto ${MODEL:+--model "$MODEL"} "$prompt" 2>&1 | tee agent.log
 
       - name: Make sure the pull request exists — and that it gets a gate
         id: pr
@@ -324,9 +327,18 @@ jobs:
             echo 'If it was cancelled, a step hit its time budget.'
             echo
             echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            if [ -s smoke.log ]; then
+            # The agent's own words first. `smoke.log` is quoted only when the run stopped before
+            # the agent spoke, and it is named for what it is: it holds the model's answer to the
+            # smoke test, not a diagnosis of this issue.
+            if [ -s agent.log ]; then
               echo
               echo 'What the agent last said:'
+              echo '```'
+              tail -n 20 agent.log
+              echo '```'
+            elif [ -s smoke.log ]; then
+              echo
+              echo 'The run stopped before the agent said anything. What the model answered when asked for a key:'
               echo '```'
               tail -n 10 smoke.log
               echo '```'
