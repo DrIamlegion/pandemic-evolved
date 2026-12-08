@@ -26,6 +26,13 @@ name: Auto repair
 #      are what make that one run and one pull request.
 #   3. With no model key configured the job still succeeds. It says so once on the issue and
 #      stops — a red X every night for an unset secret would train everyone to ignore the tab.
+#
+#   4. `vars.AUTO_REPAIR_REF` is the dry-run override. Set it to a branch that carries a deliberately
+#      broken build and the bot edits that branch instead of `main`, names its branch
+#      `fix/dryrun-<issue>` and opens the pull request against the override — so the leg that writes
+#      code can be exercised before a real bug arrives, and nothing it produces can land on `main`.
+#      A repository variable, not an issue field: it decides which commit is edited and where the
+#      pull request lands, which belongs to whoever can already write here. Unset, unchanged.
 
 on:
   issues:
@@ -58,6 +65,7 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      DRYRUN_REF: ${{ vars.AUTO_REPAIR_REF }}
     steps:
       - name: Is a fix already in flight?
         id: in-flight
@@ -69,7 +77,7 @@ jobs:
             --json number,body,headRefName \
             --jq '.[] | [(.body // ""), .headRefName] | join("\n")')
           # `#12` must not match `#123`, so both ends of the number are fenced.
-          if printf '%s\n' "$existing" | grep -Eq "(^|[^0-9])#${ISSUE}([^0-9]|$)|fix/auto-bug-${ISSUE}([^0-9]|$)"; then
+          if printf '%s\n' "$existing" | grep -Eq "(^|[^0-9])#${ISSUE}([^0-9]|$)|fix/(auto-bug|dryrun)-${ISSUE}([^0-9]|$)"; then
             echo "open=true" >> "$GITHUB_OUTPUT"
             echo "auto-repair: #${ISSUE} already has an open pull request — nothing to do"
           else
@@ -206,10 +214,30 @@ jobs:
           BODY
           echo "auto-repair: #${ISSUE} has no replay command — asked for one"
 
+      # One place decides which commit is edited and where the result goes, because two steps below
+      # this push and open a pull request: a dry run that disagreed with itself would open a pull
+      # request from a branch cut off `main` while the agent fixed a defect that only exists on the
+      # override, and the diff would be nonsense.
+      - name: Which branch does this run work on?
+        id: target
+        if: steps.repro.outputs.run == 'yes'
+        run: |
+          set -euo pipefail
+          if [ -n "${DRYRUN_REF:-}" ]; then
+            echo "branch=fix/dryrun-${ISSUE}" >> "$GITHUB_OUTPUT"
+            echo "base=${DRYRUN_REF}" >> "$GITHUB_OUTPUT"
+            echo "dryrun=yes" >> "$GITHUB_OUTPUT"
+            echo "auto-repair: dry run — editing ${DRYRUN_REF}, pull request will target it rather than main"
+          else
+            echo "branch=fix/auto-bug-${ISSUE}" >> "$GITHUB_OUTPUT"
+            echo "base=main" >> "$GITHUB_OUTPUT"
+            echo "dryrun=no" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v5
         if: steps.repro.outputs.run == 'yes'
         with:
-          ref: main
+          ref: ${{ steps.target.outputs.base }}
           # The agent commits and pushes from here, so it needs a normal clone rather than a
           # detached one-commit checkout.
           fetch-depth: 0
@@ -232,9 +260,21 @@ jobs:
         env:
           PROVIDER: ${{ steps.provider.outputs.provider }}
           MODEL: ${{ steps.smoke.outputs.model }}
+          BRANCH: ${{ steps.target.outputs.branch }}
+          BASE: ${{ steps.target.outputs.base }}
+          DRYRUN: ${{ steps.target.outputs.dryrun }}
         run: |
           set -euo pipefail
-          branch="fix/auto-bug-${ISSUE}"
+          branch="${BRANCH}"
+          base="${BASE}"
+          # The prompt is the only thing that tells the agent where its work goes, so a dry run says
+          # so in words. Without this it would follow the ordinary instruction and open the pull
+          # request against `main`, which is exactly what a dry run must never do.
+          if [ "${DRYRUN:-no}" = "yes" ]; then
+            dry="This is a deliberate dry run. The worktree you are on carries an injected defect on purpose, and the pull request must target ${base}, not main, so nothing it produces can land on main."
+          else
+            dry=""
+          fi
           body=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')
           # The issue carries the fuzzer's own replay line; hand the seed to the agent rather than
           # making it parse prose for it.
@@ -264,8 +304,9 @@ jobs:
           3. Verify all four pass: \`npx tsc -b\`, \`npm test\`, \`npm run balance\`, \`npm run build\`.
              Fix your change until they do; never skip a step or relax a flag.
           4. Then: \`git checkout -b ${branch}\`, commit the fix and the test with a message naming the
-             root cause, \`git push -u origin ${branch}\`, and \`gh pr create --base main --head ${branch}
+             root cause, \`git push -u origin ${branch}\`, and \`gh pr create --base ${base} --head ${branch}
              --title "Fix #${ISSUE}: <what broke>" --body "<root cause, the fix, the test, and Closes #${ISSUE} on its own line>"\`.
+          ${dry}
 
           Keep the pull request body short and concrete: what broke, why, and which test holds it.
           PROMPT
@@ -281,9 +322,12 @@ jobs:
       - name: Make sure the pull request exists — and that it gets a gate
         id: pr
         if: steps.repro.outputs.run == 'yes'
+        env:
+          BRANCH: ${{ steps.target.outputs.branch }}
+          BASE: ${{ steps.target.outputs.base }}
         run: |
           set -euo pipefail
-          branch="fix/auto-bug-${ISSUE}"
+          branch="${BRANCH}"
           echo "found=false" >> "$GITHUB_OUTPUT"
           if ! git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
             echo "::warning::the agent pushed no ${branch} branch"
@@ -295,7 +339,7 @@ jobs:
           if [ -z "$number" ]; then
             # The agent had the same instructions, so this is the belt to its braces: a branch with
             # a passing fix on it is worth a pull request even if the last step was skipped.
-            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            gh pr create --repo "$GITHUB_REPOSITORY" --base "${BASE}" --head "$branch" \
               --title "Fix #${ISSUE}: ${TITLE}" \
               --body "Automated repair for #${ISSUE} by \`auto-repair.yml\`.
 
