@@ -7,6 +7,7 @@
  * the log the workflow teed, groups the failures by signature, and files one issue per signature.
  *
  *   node scripts/chaos-report.mjs --log=chaos.log --base=123456
+ *   BASE_SEED=123456 node scripts/chaos-report.mjs --log=chaos.log   (what the workflow does)
  *   node scripts/chaos-report.mjs --log=chaos.log --dry-run   print, file nothing
  *
  * A signature is the failure with its numbers stripped, so tonight's `dna = NaN at day 214` and next
@@ -31,7 +32,13 @@ for (const argument of process.argv.slice(2)) {
 const LOG = argv.get("log") ?? "chaos.log";
 /** Prints the issues it would file and touches nothing, so the parser can be tried by hand. */
 const DRY_RUN = argv.has("dry-run");
-const BASE = argv.get("base") ?? null;
+/**
+ * `--base` is the flag a hand run passes; the nightly workflow sets `BASE_SEED` in the environment
+ * instead, because `npm run test:chaos` is one command for two scripts and npm's trailing arguments
+ * would land on the second one. Reading only the flag is why every issue filed from a scheduled run
+ * said `Tonight's base seed` to nobody: the range it came from was dropped on the floor.
+ */
+const BASE = argv.get("base") ?? process.env.BASE_SEED ?? null;
 /** A broken night is a handful of bugs, not a backlog: three issues is a signal, thirty is noise. */
 const MAX_ISSUES = 3;
 const LABEL = "auto-bug";
