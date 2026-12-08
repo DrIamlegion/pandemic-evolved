@@ -38,9 +38,9 @@ jobs:
       # environment rather than through npm's trailing arguments (which would land on chaos-ui).
       CHAOS_RUNS: ${{ inputs.runs || '520' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -84,7 +84,7 @@ jobs:
           echo "::error::The chaos gate failed; the failing seeds are in the auto-bug issue(s) filed from chaos.log."
           exit 1
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: chaos-log

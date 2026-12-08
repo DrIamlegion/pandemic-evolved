@@ -45,13 +45,13 @@ jobs:
               ;;
           esac
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref_name }}
 
       # Capacitor 9 refuses to run below Node 24, and `cap sync` is what puts this run's `dist/`
       # into the app, so the pin is part of the build rather than a preference.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -64,7 +64,7 @@ jobs:
       # so the APK can only ever contain the build this run just made.
       - run: npx cap sync android
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -115,7 +115,7 @@ jobs:
       - name: Name the APK after the release
         run: cp android/app/build/outputs/apk/release/app-release.apk "pandemic-evolved-${TAG}.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: pandemic-evolved-apk-${{ inputs.tag || github.ref_name }}
           path: pandemic-evolved-*.apk

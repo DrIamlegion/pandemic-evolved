@@ -201,7 +201,7 @@ jobs:
           BODY
           echo "auto-repair: #${ISSUE} has no replay command — asked for one"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.repro.outputs.run == 'yes'
         with:
           ref: main
@@ -209,7 +209,7 @@ jobs:
           # detached one-commit checkout.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.repro.outputs.run == 'yes'
         with:
           node-version: 24
