@@ -374,12 +374,24 @@ async function auditProfile(browser, profile, base) {
   page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
 
   const errors = [];
+  const external = [];
   const note = (kind, text) => {
     const line = clean(text);
     if (line) errors.push({ kind, text: line });
   };
   page.on("console", (message) => {
-    if (message.type() === "error") note("console", message.text());
+    if (message.type() !== "error") return;
+    const text = message.text();
+    const source = message.location().url ?? "";
+    // The text of "Failed to load resource: … 500" carries no URL; the message's own location does.
+    // The audit owns what it serves, so a tile or CDN host answering 500 is counted apart instead of
+    // failing the gate — the same rule `requestfailed` and the phone audit already follow. Every
+    // script error, and every resource error on the loopback server, still fails it.
+    if (source && !source.startsWith(base) && /failed to load resource/i.test(text)) {
+      external.push(clean(`${text} — ${source}`));
+      return;
+    }
+    note("console", source ? `${text} (${source})` : text);
   });
   page.on("pageerror", (error) => note("pageerror", error.message));
   page.on("requestfailed", (request) => {
@@ -475,7 +487,11 @@ async function auditProfile(browser, profile, base) {
     check(
       "console:clean",
       owned.length === 0,
-      owned.length === 0 ? `${errors.length} console message(s), none an error` : owned.slice(0, 4).map((entry) => `${entry.kind}: ${entry.text}`).join(" · "),
+      owned.length === 0
+        ? `${errors.length} console message(s), none an error${
+            external.length ? ` (${external.length} external resource error(s) ignored: ${external[0]})` : ""
+          }`
+        : owned.slice(0, 4).map((entry) => `${entry.kind}: ${entry.text}`).join(" · "),
     );
 
     if (result.checks.some((entry) => !entry.pass)) {
