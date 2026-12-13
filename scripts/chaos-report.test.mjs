@@ -86,13 +86,13 @@ test("a seeded simulation bug joins both platform queues", () => {
 test("a phone-only UI bug is filed in the mobile queue", () => {
   const { status, out } = report([], {}, uiLog("phone-portrait", "phone-landscape"));
   assert.equal(status, 0, out);
-  assert.match(out, /labels: auto-bug,platform: mobile\n/, out);
+  assert.match(out, /labels: auto-bug,platform: mobile\r?\n/, out);
 });
 
 test("a desktop-only UI bug is filed in the desktop queue", () => {
   const { status, out } = report([], {}, uiLog("desktop"));
   assert.equal(status, 0, out);
-  assert.match(out, /labels: auto-bug,platform: desktop\n/, out);
+  assert.match(out, /labels: auto-bug,platform: desktop\r?\n/, out);
 });
 
 test("one check that fails on both profiles joins both queues, once each", () => {
