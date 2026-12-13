@@ -29,11 +29,18 @@ const LOG = [
   "",
 ].join("\n");
 
+/** A thrasher failure names its profile; the reporter reads the device from that id. */
+function uiLog(...profiles) {
+  return profiles
+    .map((profile) => `FAIL ${profile} · targets — a control is 28px tall`)
+    .join("\n");
+}
+
 /** Run the real reporter over a throwaway log and return its combined output. */
-function report(args, env) {
+function report(args, env, text = LOG) {
   const dir = mkdtempSync(join(tmpdir(), "chaos-report-"));
   const log = join(dir, "chaos.log");
-  writeFileSync(log, LOG);
+  writeFileSync(log, text);
   try {
     const run = spawnSync(process.execPath, [SCRIPT, `--log=${log}`, "--dry-run", ...args], {
       encoding: "utf8",
@@ -63,4 +70,34 @@ test("no base seed anywhere leaves the line out rather than printing an empty on
   const { status, out } = report([], {});
   assert.equal(status, 0, out);
   assert.doesNotMatch(out, /Tonight's base seed/, out);
+});
+
+/**
+ * The labels are what `discord-issues.yml` turns into forum tags, so an issue without a `platform:`
+ * label arrives in Discord untagged. A typed bug report carries one through its form; a nightly
+ * issue has to carry it by hand.
+ */
+test("a seeded simulation bug joins both platform queues", () => {
+  const { status, out } = report([], {});
+  assert.equal(status, 0, out);
+  assert.match(out, /labels: auto-bug,platform: desktop,platform: mobile/, out);
+});
+
+test("a phone-only UI bug is filed in the mobile queue", () => {
+  const { status, out } = report([], {}, uiLog("phone-portrait", "phone-landscape"));
+  assert.equal(status, 0, out);
+  assert.match(out, /labels: auto-bug,platform: mobile\n/, out);
+});
+
+test("a desktop-only UI bug is filed in the desktop queue", () => {
+  const { status, out } = report([], {}, uiLog("desktop"));
+  assert.equal(status, 0, out);
+  assert.match(out, /labels: auto-bug,platform: desktop\n/, out);
+});
+
+test("one check that fails on both profiles joins both queues, once each", () => {
+  const { status, out } = report([], {}, uiLog("desktop", "phone-portrait"));
+  assert.equal(status, 0, out);
+  assert.match(out, /labels: auto-bug,platform: desktop,platform: mobile/, out);
+  assert.doesNotMatch(out, /platform: mobile,platform: mobile/, "a label is not repeated");
 });
