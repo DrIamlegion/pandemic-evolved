@@ -1053,8 +1053,9 @@ kaart wordt daar niet hoger van.
 
 **De kaart.** `BugReportModal` is de tweeling van het handboek: zelfde scrim en kop, smallere kaart
 (620px) omdat er een formulier in staat. Vier categorieën als radio-pills, een omschrijving, en de
-diagnostiek zichtbaar boven de knoppen zodat de speler leest wat er meegaat. `SUBMIT ON GITHUB ↗`
-is een gewone link naar `issues/new?template=bug_report.yml` met `title` en `body` gevuld; op het
+diagnostiek zichtbaar boven de knoppen zodat de speler leest wat er mee gaat. `SUBMIT ON GITHUB ↗`
+is een gewone link naar de issuevorm met `title` en `body` gevuld — v1.1 had nog één generieke vorm,
+sinds de platformvormen kiest de kaart de Mobile- of Desktop-vorm uit de eigen detectie; op het
 klembord staat hetzelfde blok als Markdown, met de bevestiging `Copied — paste in #bug-reports` en
 de invite ernaast. Esc sluit, Tab blijft in de kaart, en de app's globale toetsen staan stil zolang
 de kaart open is (`bugOpen`).
