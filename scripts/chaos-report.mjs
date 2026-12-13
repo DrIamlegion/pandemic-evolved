@@ -42,6 +42,28 @@ const BASE = argv.get("base") ?? process.env.BASE_SEED ?? null;
 /** A broken night is a handful of bugs, not a backlog: three issues is a signal, thirty is noise. */
 const MAX_ISSUES = 3;
 const LABEL = "auto-bug";
+const PLATFORM = { mobile: "platform: mobile", desktop: "platform: desktop" };
+
+/** The thrasher's profile ids name the device: `desktop`, `phone-portrait`, `phone-landscape`. */
+function platformOf(profile) {
+  return /^phone|mobile|touch/i.test(profile) ? PLATFORM.mobile : PLATFORM.desktop;
+}
+
+/**
+ * Every queue a filed issue joins: the fuzzer's own label plus the platform labels the two issue
+ * forms set. `discord-issues.yml` reads those labels into the forum tags, so a nightly bug lands
+ * under the same Mobile / Desktop tags as a player's report instead of arriving untagged.
+ *
+ * A simulation failure has no device — it replays in node — so it joins both queues rather than
+ * being filed as a desktop bug by default.
+ */
+function labelsFor(entry) {
+  const platforms =
+    entry.kind === "ui"
+      ? [...new Set(entry.profiles.map(platformOf))]
+      : [PLATFORM.desktop, PLATFORM.mobile];
+  return [LABEL, ...platforms];
+}
 
 /** Same rule the client uses: numbers out, whitespace flat, lower case. */
 function normalise(text) {
@@ -212,6 +234,7 @@ function main() {
     for (const entry of groups) {
       console.log(`\n--- would file (${entry.signature}) ---`);
       console.log(`[chaos] ${(entry.problems[0] ?? entry.signature).slice(0, 110)}`);
+      console.log(`labels: ${labelsFor(entry).join(",")}`);
       console.log(body(entry));
     }
     return;
@@ -252,7 +275,16 @@ function main() {
     const title = `[chaos] ${entry.problems[0] ?? entry.signature}`.slice(0, 110);
     const path = join(process.env.RUNNER_TEMP ?? tmpdir(), `chaos-issue-${filed}.md`);
     writeFileSync(path, body(entry), "utf8");
-    const created = gh(["issue", "create", "--title", title, "--body-file", path, "--label", LABEL]);
+    const labels = labelsFor(entry);
+    const created = gh([
+      "issue",
+      "create",
+      "--title",
+      title,
+      "--body-file",
+      path,
+      ...labels.flatMap((label) => ["--label", label]),
+    ]);
     try {
       unlinkSync(path);
     } catch {
