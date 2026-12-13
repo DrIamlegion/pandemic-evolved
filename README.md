@@ -7,7 +7,7 @@
   <a href="https://github.com/DrIamlegion/pandemic-evolved/releases/latest"><img alt="📱 Download the Android APK" src="https://img.shields.io/badge/%F0%9F%93%B1_Android-APK-4b96e6?style=for-the-badge&labelColor=101317"></a>
   <a href="https://driamlegion.github.io/pandemic-evolved/"><img alt="⚡ Install as a full-screen PWA" src="https://img.shields.io/badge/%E2%9A%A1_Install-PWA_App-3b82f6?style=for-the-badge&labelColor=101317"></a>
   <a href="https://discord.gg/u98XR5qXaf"><img alt="💬 Join the Discord" src="https://img.shields.io/badge/%F0%9F%92%AC_Join_the-Discord-5865F2?style=for-the-badge&labelColor=101317"></a>
-  <a href="https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml"><img alt="🐛 Report a Bug" src="https://img.shields.io/badge/%F0%9F%90%9B_Report-a_Bug-1e242c?style=for-the-badge&labelColor=101317"></a>
+  <a href="https://github.com/DrIamlegion/pandemic-evolved/issues/new/choose"><img alt="🐛 Report a Bug" src="https://img.shields.io/badge/%F0%9F%90%9B_Report-a_Bug-1e242c?style=for-the-badge&labelColor=101317"></a>
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 <p align="center"><sub>A brutal virus run, live: day 161 to 175, 2.8 → 4.6 billion infected, and the cure program climbing from 75% to 88% underneath it.</sub></p>
 
-> **Mobile Touch HUD & Full-Screen PWA are in Public Beta.** As of v1.4 the phone shell — bottom sheet, thumb-sized controls, installable full-screen app — is playable but still moving. Portrait phones get a dismissible line recommending landscape, where the plate is widest; portrait itself plays the same run. Touch viewports show a `MOBILE BETA` badge next to the version on the start screen; anything that misfits is worth a [bug report](https://github.com/DrIamlegion/pandemic-evolved/issues/new?template=bug_report.yml).
+> **Mobile Touch HUD & Full-Screen PWA are in Public Beta.** As of v1.4 the phone shell — bottom sheet, thumb-sized controls, installable full-screen app — is playable but still moving. Portrait phones get a dismissible line recommending landscape, where the plate is widest; portrait itself plays the same run. Touch viewports show a `MOBILE BETA` badge next to the version on the start screen; anything that misfits is worth a [bug report](https://github.com/DrIamlegion/pandemic-evolved/issues/new/choose).
 >
 > **Play it:** [GitHub Pages](https://driamlegion.github.io/pandemic-evolved/) · [itch.io](https://driamlegion.itch.io/pandemic-evolved) — the itch build is the same `dist/` packaged for an HTML5 embed.
 >
