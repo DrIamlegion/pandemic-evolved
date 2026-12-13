@@ -1,4 +1,4 @@
-import { APP_VERSION, AUTO_BUG_LABEL, GITHUB_ISSUES_URL } from "../config";
+import { APP_VERSION, AUTO_BUG_LABEL, BUG_LABEL, GITHUB_ISSUES_URL } from "../config";
 import { readEnvironment } from "../environment";
 import type { Platform } from "../bugReport";
 import type { GameState } from "./types";
@@ -127,12 +127,14 @@ export function crashDiagnostics(record: CrashRecord): string[] {
 }
 
 /**
- * The labels a crash is filed under: the fuzzer's own queue plus the platform form's label, which is
- * what `discord-issues.yml` reads to put the thread under the Mobile or Desktop forum tag. Without
- * the second one a crash reaches Discord untagged, so the two platform queues never see it.
+ * The labels a crash is filed under: the main bug queue both forms apply, the fuzzer's own queue, and
+ * the platform form's label, which is what `discord-issues.yml` reads to put the thread under the
+ * Mobile or Desktop forum tag. Without the last one a crash reaches Discord untagged; without `bug`
+ * it falls outside the queue a typed report lands in.
  */
 export function crashIssueLabels(platform: Platform): string {
-  return `${AUTO_BUG_LABEL},${platform === "mobile" ? "platform: mobile" : "platform: desktop"}`;
+  return [BUG_LABEL, AUTO_BUG_LABEL, platform === "mobile" ? "platform: mobile" : "platform: desktop"]
+    .join(",");
 }
 
 /**
