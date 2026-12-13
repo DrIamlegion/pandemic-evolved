@@ -726,13 +726,25 @@ test("the crash card's link is a pre-filled, labelled issue", () => {
   };
   const url = ui.telemetry.crashIssueUrl(record);
   assert.ok(url.startsWith("https://github.com/DrIamlegion/pandemic-evolved/issues/new?"));
-  assert.ok(url.includes("labels=auto-bug"), "a crash joins the nightly fuzzer's queue");
+  const labels = decodeURIComponent(/[?&]labels=([^&]*)/.exec(url)[1]);
+  assert.equal(
+    labels,
+    "auto-bug,platform: desktop",
+    "a crash joins the fuzzer's queue and the platform queue, where discord-issues.yml reads the tag",
+  );
   const body = decodeURIComponent(url.slice(url.indexOf("&body=") + "&body=".length));
   assert.ok(body.includes(`**Crash on Pandemic: Evolved ${APP_VERSION}**`));
   assert.ok(body.includes("- Run: day 12 · seed 4242"));
   assert.ok(body.includes("at stepDay (sim.ts:412:9)"), "the stack is in the report");
   assert.ok(body.includes(`<!-- crash-signature: ${record.signature} -->`), "the dedupe marker is there");
   assert.ok(!/mozilla\/5\.0/i.test(url), "no raw user agent leaves the tab");
+});
+
+test("a crash carries the platform label of the tab it came from", () => {
+  // `discord-issues.yml` applies the forum tag from `platform: mobile` / `platform: desktop`, so the
+  // label the two issue forms set is the one the crash link has to carry too.
+  assert.equal(ui.telemetry.crashIssueLabels("mobile"), "auto-bug,platform: mobile");
+  assert.equal(ui.telemetry.crashIssueLabels("desktop"), "auto-bug,platform: desktop");
 });
 
 test("what a promise rejected with still lands as one readable line", () => {
@@ -759,7 +771,7 @@ test("a throwing child is caught by the boundary and carded, not lost to a blank
   assert.ok(html.includes("REPORT CRASH TO GITHUB"), "and a way to file it");
   assert.match(
     html,
-    /href="https:\/\/github\.com\/DrIamlegion\/pandemic-evolved\/issues\/new\?labels=auto-bug&amp;title=/,
+    /href="https:\/\/github\.com\/DrIamlegion\/pandemic-evolved\/issues\/new\?labels=auto-bug%2Cplatform%3A%20desktop&amp;title=/,
     "the report opens pre-filled, in the fuzzer's own queue",
   );
   // The boundary feeds the reporter the window listeners feed, so the card it just drew has facts
