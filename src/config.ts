@@ -14,6 +14,8 @@ export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases/latest`;
 export const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/DrIamlegion/pandemic-evolved/releases/latest`;
 /** The label the nightly fuzzer files under, and the one a crash report joins when it is filed. */
 export const AUTO_BUG_LABEL = "auto-bug";
+/** The main bug queue: the one label both platform forms apply to a typed report. */
+export const BUG_LABEL = "bug";
 /** The two platform forms; `.github/ISSUE_TEMPLATE/config.yml` disables blank issues. */
 export const MOBILE_ISSUE_TEMPLATE = "mobile-bug.yml";
 export const DESKTOP_ISSUE_TEMPLATE = "desktop-bug.yml";
