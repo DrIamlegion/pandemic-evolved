@@ -1,4 +1,6 @@
 import { APP_VERSION, AUTO_BUG_LABEL, GITHUB_ISSUES_URL } from "../config";
+import { readEnvironment } from "../environment";
+import type { Platform } from "../bugReport";
 import type { GameState } from "./types";
 
 /**
@@ -125,6 +127,15 @@ export function crashDiagnostics(record: CrashRecord): string[] {
 }
 
 /**
+ * The labels a crash is filed under: the fuzzer's own queue plus the platform form's label, which is
+ * what `discord-issues.yml` reads to put the thread under the Mobile or Desktop forum tag. Without
+ * the second one a crash reaches Discord untagged, so the two platform queues never see it.
+ */
+export function crashIssueLabels(platform: Platform): string {
+  return `${AUTO_BUG_LABEL},${platform === "mobile" ? "platform: mobile" : "platform: desktop"}`;
+}
+
+/**
  * The one click: an ordinary link to the repository's new-issue form with the crash, the run and the
  * signature marker already in it. Nothing is posted from the tab, so a static build needs no token.
  */
@@ -142,10 +153,11 @@ export function crashIssueUrl(record: CrashRecord): string {
     "",
     `<!-- crash-signature: ${record.signature} -->`,
   ].join("\n");
-  // The label puts a player's crash in the same queue the nightly fuzzer files into; GitHub ignores
-  // it for someone who cannot label, which costs the reader nothing.
+  // The labels put a player's crash in the fuzzer's queue and in the platform queue a typed report
+  // would reach; GitHub ignores them for someone who cannot label, which costs the reader nothing.
+  const labels = crashIssueLabels(readEnvironment().platform);
   return (
-    `${GITHUB_ISSUES_URL}?labels=${encodeURIComponent(AUTO_BUG_LABEL)}` +
+    `${GITHUB_ISSUES_URL}?labels=${encodeURIComponent(labels)}` +
     `&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`
   );
 }
