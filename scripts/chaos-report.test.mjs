@@ -80,24 +80,24 @@ test("no base seed anywhere leaves the line out rather than printing an empty on
 test("a seeded simulation bug joins both platform queues", () => {
   const { status, out } = report([], {});
   assert.equal(status, 0, out);
-  assert.match(out, /labels: auto-bug,platform: desktop,platform: mobile/, out);
+  assert.match(out, /labels: bug,auto-bug,platform: desktop,platform: mobile/, out);
 });
 
 test("a phone-only UI bug is filed in the mobile queue", () => {
   const { status, out } = report([], {}, uiLog("phone-portrait", "phone-landscape"));
   assert.equal(status, 0, out);
-  assert.match(out, /labels: auto-bug,platform: mobile\r?\n/, out);
+  assert.match(out, /labels: bug,auto-bug,platform: mobile\r?\n/, out);
 });
 
 test("a desktop-only UI bug is filed in the desktop queue", () => {
   const { status, out } = report([], {}, uiLog("desktop"));
   assert.equal(status, 0, out);
-  assert.match(out, /labels: auto-bug,platform: desktop\r?\n/, out);
+  assert.match(out, /labels: bug,auto-bug,platform: desktop\r?\n/, out);
 });
 
 test("one check that fails on both profiles joins both queues, once each", () => {
   const { status, out } = report([], {}, uiLog("desktop", "phone-portrait"));
   assert.equal(status, 0, out);
-  assert.match(out, /labels: auto-bug,platform: desktop,platform: mobile/, out);
+  assert.match(out, /labels: bug,auto-bug,platform: desktop,platform: mobile/, out);
   assert.doesNotMatch(out, /platform: mobile,platform: mobile/, "a label is not repeated");
 });
