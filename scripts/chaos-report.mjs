@@ -42,6 +42,8 @@ const BASE = argv.get("base") ?? process.env.BASE_SEED ?? null;
 /** A broken night is a handful of bugs, not a backlog: three issues is a signal, thirty is noise. */
 const MAX_ISSUES = 3;
 const LABEL = "auto-bug";
+/** The main bug queue: the label both platform forms and the crash link apply. */
+const BUG = "bug";
 const PLATFORM = { mobile: "platform: mobile", desktop: "platform: desktop" };
 
 /** The thrasher's profile ids name the device: `desktop`, `phone-portrait`, `phone-landscape`. */
@@ -50,19 +52,20 @@ function platformOf(profile) {
 }
 
 /**
- * Every queue a filed issue joins: the fuzzer's own label plus the platform labels the two issue
- * forms set. `discord-issues.yml` reads those labels into the forum tags, so a nightly bug lands
- * under the same Mobile / Desktop tags as a player's report instead of arriving untagged.
+ * Every queue a filed issue joins: the main bug queue both forms and the crash link set, the fuzzer's
+ * own label, and the platform labels `discord-issues.yml` reads into the forum tags. Without `bug` a
+ * nightly issue sits outside the queue a player's report lands in; without a platform label it
+ * arrives in Discord untagged.
  *
- * A simulation failure has no device — it replays in node — so it joins both queues rather than
- * being filed as a desktop bug by default.
+ * A simulation failure has no device — it replays in node — so it joins both platform queues rather
+ * than being filed as a desktop bug by default.
  */
 function labelsFor(entry) {
   const platforms =
     entry.kind === "ui"
       ? [...new Set(entry.profiles.map(platformOf))]
       : [PLATFORM.desktop, PLATFORM.mobile];
-  return [LABEL, ...platforms];
+  return [BUG, LABEL, ...platforms];
 }
 
 /** Same rule the client uses: numbers out, whitespace flat, lower case. */
