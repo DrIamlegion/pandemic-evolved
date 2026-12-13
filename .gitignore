@@ -47,3 +47,4 @@ docs/trailer.mp4
 
 # Playwright evidence from .tmp/visual-audit.mjs (screenshots + report, never committed)
 .audit-evidence/
+/freebuff-sites-build/
