@@ -5,11 +5,10 @@ import {
   BUG_CATEGORIES,
   bugReportMarkdown,
   bugReportUrl,
-  detectEnvironment,
   diagnosticsLines,
   type BugCategory,
-  type Environment,
 } from "../bugReport";
+import { readEnvironment } from "../environment";
 import type { GameState } from "../game/types";
 
 /**
@@ -24,29 +23,6 @@ import type { GameState } from "../game/types";
  * with the title and body already filled in, and the Discord path is the clipboard: a static build has
  * no endpoint to post to, and a webhook in the bundle would be a secret every player could read.
  */
-
-/**
- * What the browser knows about this tab, read once when the card opens. Kept out of `bugReport.ts`
- * so that module stays free of the DOM and the suite can call the rule with plain flags.
- */
-function readEnvironment(): Environment {
-  const media = (query: string) =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia(query).matches
-      : false;
-  return detectEnvironment({
-    hoverNone: media("(hover: none)"),
-    coarsePointer: media("(pointer: coarse)"),
-    touchPoints: typeof navigator === "undefined" ? 0 : (navigator.maxTouchPoints ?? 0),
-    standaloneMedia: media("(display-mode: standalone)"),
-    navigatorStandalone:
-      typeof navigator !== "undefined" &&
-      (navigator as Navigator & { standalone?: boolean }).standalone === true,
-    embedded: typeof window !== "undefined" && window.self !== window.top,
-    width: typeof window === "undefined" ? 0 : window.innerWidth,
-    height: typeof window === "undefined" ? 0 : window.innerHeight,
-  });
-}
 
 /** The card's Esc, exported so the suite can hold the close key without a DOM. */
 export function handleDialogKey(
