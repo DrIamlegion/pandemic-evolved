@@ -40,11 +40,13 @@ const DRY_RUN = argv.has("dry-run");
  */
 const BASE = argv.get("base") ?? process.env.BASE_SEED ?? null;
 /** A broken night is a handful of bugs, not a backlog: three issues is a signal, thirty is noise. */
+/** The one file the issue forms, the client bundle and this reporter share; see scripts/labels.test.mjs. */
+const LABELS = JSON.parse(readFileSync(new URL("../src/labels.json", import.meta.url), "utf8"));
 const MAX_ISSUES = 3;
-const LABEL = "auto-bug";
+const LABEL = LABELS.autoBug;
 /** The main bug queue: the label both platform forms and the crash link apply. */
-const BUG = "bug";
-const PLATFORM = { mobile: "platform: mobile", desktop: "platform: desktop" };
+const BUG = LABELS.bug;
+const PLATFORM = LABELS.platforms;
 
 /** The thrasher's profile ids name the device: `desktop`, `phone-portrait`, `phone-landscape`. */
 function platformOf(profile) {
