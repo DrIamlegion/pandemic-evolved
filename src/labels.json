@@ -1,0 +1,8 @@
+{
+  "bug": "bug",
+  "autoBug": "auto-bug",
+  "platforms": {
+    "mobile": "platform: mobile",
+    "desktop": "platform: desktop"
+  }
+}
