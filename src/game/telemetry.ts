@@ -1,4 +1,11 @@
-import { APP_VERSION, AUTO_BUG_LABEL, BUG_LABEL, GITHUB_ISSUES_URL } from "../config";
+import {
+  APP_VERSION,
+  AUTO_BUG_LABEL,
+  BUG_LABEL,
+  DESKTOP_PLATFORM_LABEL,
+  GITHUB_ISSUES_URL,
+  MOBILE_PLATFORM_LABEL,
+} from "../config";
 import { readEnvironment } from "../environment";
 import type { Platform } from "../bugReport";
 import type { GameState } from "./types";
@@ -133,8 +140,11 @@ export function crashDiagnostics(record: CrashRecord): string[] {
  * it falls outside the queue a typed report lands in.
  */
 export function crashIssueLabels(platform: Platform): string {
-  return [BUG_LABEL, AUTO_BUG_LABEL, platform === "mobile" ? "platform: mobile" : "platform: desktop"]
-    .join(",");
+  return [
+    BUG_LABEL,
+    AUTO_BUG_LABEL,
+    platform === "mobile" ? MOBILE_PLATFORM_LABEL : DESKTOP_PLATFORM_LABEL,
+  ].join(",");
 }
 
 /**
