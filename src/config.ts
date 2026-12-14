@@ -6,7 +6,7 @@
  * may ever hold a token, a webhook URL or a client secret, because everything in `src/` ships in
  * the bundle the player downloads.
  */
-import labels from "./labels.json";
+import labels from "./labels.json" with { type: "json" };
 
 export const APP_VERSION = "v1.6.0";
 export const GITHUB_REPO_URL = "https://github.com/DrIamlegion/pandemic-evolved";
