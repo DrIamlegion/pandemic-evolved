@@ -354,6 +354,8 @@ nightly-chaos.yml ──▶ auto-bug issue ──▶ auto-repair.yml ──▶ f
    runs `npx tsc -b`, `npm test`, `npm run balance` and `npm run build`, and pushes `fix/auto-bug-<n>`
    with a pull request that closes the issue. One run per issue, and none if a fix is already open.
    A closed issue never starts the agent, and closing an issue cancels any repair still running.
+   When the model's daily quota is spent, a watchdog stops the agent at the provider's first
+   refusal and the issue comment names that cause.
 4. **Verify — `.github/workflows/ci-gate.yml`.** Every pull request runs the five gates and `main`
    requires the `gate` check, so a repair merges only when the suite, the calibration sweep, the
    build and the phone audit pass on its own commit. Admins are not exempt.

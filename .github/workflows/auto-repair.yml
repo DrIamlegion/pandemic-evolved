@@ -360,10 +360,50 @@ jobs:
 
           # Sharing off and no directory escape: the agent works in this checkout or not at all.
           export OPENCODE_CONFIG_CONTENT='{"share":"disabled","permission":{"external_directory":"deny","doom_loop":"deny"}}'
-          # Tee'd, because the failure comment quotes this log. Without it the only log in the
-          # workspace was the smoke test's, so a run that died inside the agent printed `OK` under
-          # "What the agent last said" — the one message that makes a failure read as a success.
-          opencode run --standalone --auto ${MODEL:+--model "$MODEL"} "$prompt" 2>&1 | tee agent.log
+          # The log lives on disk and is streamed with tail: the failure comment quotes it, and
+          # the watchdog below reads it. Without the log, a run that died inside the agent printed
+          # the smoke test's `OK` under "What the agent last said" — the one message that makes a
+          # failure read as a success.
+          #
+          # A spent daily quota is final for this run. opencode takes the provider's answer for a
+          # rate limit and waits out its retry delay (up to 15 minutes a try), so on the free
+          # tier's 20-request daily cap the step sat still until the 40-minute timeout (run
+          # 49353520886). The watchdog stops the agent as soon as the provider's retry line names
+          # the per-day request limit; the short "high demand" retries are left alone.
+          : > agent.log
+          rm -f quota-stop.txt
+          # Line-buffered: a block-buffered stdout could hold the quota line past the watchdog and
+          # tail until the 40-minute timeout this exists to prevent.
+          stdbuf -oL -eL opencode run --standalone --auto ${MODEL:+--model "$MODEL"} "$prompt" > agent.log 2>&1 &
+          agent_pid=$!
+          tail -n +1 -f agent.log 2>/dev/null &
+          tail_pid=$!
+          # Joined from two pieces so this file's own text cannot match when the agent reads it.
+          per_day="$(printf '%s %s' 'requests per' 'day')"
+          stopped=
+          while kill -0 "$agent_pid" 2>/dev/null; do
+            if grep -qF -- "$per_day" agent.log 2>/dev/null; then
+              stopped=quota
+              echo "::error::the provider's daily quota is exhausted — stopping the agent instead of waiting for its retry"
+              echo "The provider's daily quota is exhausted; the agent was stopped before waiting for its retry." > quota-stop.txt
+              kill -TERM "$agent_pid" 2>/dev/null || true
+              for _ in 1 2 3 4 5 6 7 8 9 10; do
+                kill -0 "$agent_pid" 2>/dev/null || break
+                sleep 1
+              done
+              kill -KILL "$agent_pid" 2>/dev/null || true
+              break
+            fi
+            sleep 5
+          done
+          status=0
+          wait "$agent_pid" || status=$?
+          kill "$tail_pid" 2>/dev/null || true
+          wait "$tail_pid" 2>/dev/null || true
+          if [ -n "$stopped" ]; then
+            exit 1
+          fi
+          exit "$status"
 
       - name: Make sure the pull request exists — and that it gets a gate
         id: pr
@@ -424,6 +464,10 @@ jobs:
             echo 'If it was cancelled, a step hit its time budget.'
             echo
             echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            if [ -s quota-stop.txt ]; then
+              echo
+              cat quota-stop.txt
+            fi
             # The agent's own words first. `smoke.log` is quoted only when the run stopped before
             # the agent spoke, and it is named for what it is: it holds the model's answer to the
             # smoke test, not a diagnosis of this issue.
