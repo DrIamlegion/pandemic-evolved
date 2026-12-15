@@ -349,10 +349,11 @@ nightly-chaos.yml ──▶ auto-bug issue ──▶ auto-repair.yml ──▶ f
 2. **Queue — `auto-bug` issues.** `scripts/chaos-report.mjs` files at most three issues per night,
    one per distinct failure, each carrying its replay command and an `<!-- auto-bug-signature: … -->`
    marker. A bug that survives a repair attempt costs one issue, not one per night.
-3. **Repair — `.github/workflows/auto-repair.yml`.** Labelling an issue `auto-bug` starts a cloud coding
-   agent on `main`: it replays the seed, makes a minimal root-cause fix plus a regression test, runs
-   `npx tsc -b`, `npm test`, `npm run balance` and `npm run build`, and pushes `fix/auto-bug-<n>` with a
-   pull request that closes the issue. One run per issue, and none if a fix is already open.
+3. **Repair — `.github/workflows/auto-repair.yml`.** Labelling an open issue `auto-bug` starts a cloud
+   coding agent on `main`: it replays the seed, makes a minimal root-cause fix plus a regression test,
+   runs `npx tsc -b`, `npm test`, `npm run balance` and `npm run build`, and pushes `fix/auto-bug-<n>`
+   with a pull request that closes the issue. One run per issue, and none if a fix is already open.
+   A closed issue never starts the agent, and closing an issue cancels any repair still running.
 4. **Verify — `.github/workflows/ci-gate.yml`.** Every pull request runs the five gates and `main`
    requires the `gate` check, so a repair merges only when the suite, the calibration sweep, the
    build and the phone audit pass on its own commit. Admins are not exempt.
