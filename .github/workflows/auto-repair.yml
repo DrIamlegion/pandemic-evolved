@@ -4,7 +4,7 @@ name: Auto repair
 #
 #   nightly-chaos.yml  →  `auto-bug` issue  →  this workflow  →  fix PR  →  ci-gate.yml  →  main
 #
-# An `auto-bug` label is the only entry point. The fuzzer files those issues itself
+# An `auto-bug` label on an open issue is the only entry point. The fuzzer files those issues itself
 # (`scripts/chaos-report.mjs`), and the crash card in the tab files them through the prefilled
 # `?labels=auto-bug` link, so a label on any other issue is a human's note, not a work order.
 #
@@ -36,7 +36,9 @@ name: Auto repair
 
 on:
   issues:
-    types: [labeled, opened]
+    # `closed` starts no repair — the job `if` skips it. It shares the per-issue concurrency
+    # group so closing an issue cancels the run that is still working on it.
+    types: [labeled, opened, closed]
 
 permissions:
   contents: write
@@ -51,7 +53,11 @@ concurrency:
 
 jobs:
   repair:
-    if: contains(github.event.issue.labels.*.name, 'auto-bug')
+    # A label on a closed issue is a note, not a work order. Run 49353520886 is the case that
+    # proved it: a test issue was labelled `auto-bug` and closed seconds later, the job still
+    # ran and the 40-minute agent hit the free tier's daily quota. Closed at the trigger means
+    # no job at all; the state is read again before a model call and before the agent starts.
+    if: contains(github.event.issue.labels.*.name, 'auto-bug') && github.event.issue.state == 'open'
     runs-on: ubuntu-latest
     # Above the step budget below plus the install, smoke and pull-request steps around it.
     timeout-minutes: 70
@@ -122,6 +128,12 @@ jobs:
         if: steps.provider.outputs.provider == 'none'
         run: |
           set -euo pipefail
+          # The setup note is for a live issue; a close before this step leaves no comment.
+          state=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')
+          if [ "$state" != "OPEN" ]; then
+            echo "auto-repair: #${ISSUE} is closed — no setup note"
+            exit 0
+          fi
           marker='<!-- auto-repair:needs-key -->'
           if gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json comments \
               --jq '.comments[].body' | grep -qF "$marker"; then
@@ -144,54 +156,25 @@ jobs:
           BODY
           echo "auto-repair: asked #${ISSUE} for a model key"
 
-      # npm blocks lifecycle scripts by default now, and `@opencode/cli` fetches its runtime in
-      # `postinstall`. Without `--allow-scripts` the CLI prints nothing and a run sits there until
-      # the job timeout: that is what ate the forty-five minutes on the second dry run.
-      # Both halves matter. A skipped step writes no outputs at all, and `'' != 'none'` is true,
-      # so the provider test alone would run this install and the smoke test with an empty
-      # candidate list whenever the in-flight guard had already short-circuited the provider
-      # step: a red run, and a "repair did not finish" comment on an issue whose fix is already
-      # an open pull request. Every step after the provider question asks about both.
-      - name: Install the repair agent
-        if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
-        run: npm install --global --allow-scripts=@opencode/cli @opencode/cli
-
-      # Two dry runs earned this step. The first failed in four seconds on a model id opencode did
-      # not know (`Model unavailable`); the second spent forty-five minutes letting an agent hunt
-      # for a bug in an issue that described none, until the job timeout cancelled it. One tiny call
-      # turns both into a clear stop in under a minute, and it proves the key works before an agent
-      # is trusted with a branch.
-      - name: Does the model answer?
-        id: smoke
-        if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
-        # A smoke test that can hang is not a smoke test: it answers in seconds or it fails here.
-        timeout-minutes: 4
-        env:
-          CANDIDATES: ${{ steps.provider.outputs.candidates }}
-        run: |
-          set -o pipefail
-          export OPENCODE_CONFIG_CONTENT='{"share":"disabled"}'
-          # The log is kept so the failure comment can quote the provider's own words — a quota
-          # error and a wrong key read the same without it.
-          for model in $CANDIDATES; do
-            echo "auto-repair: trying ${model}"
-            if opencode run --standalone --model "$model" "Reply with exactly: OK" 2>&1 | tee smoke.log; then
-              echo "model=$model" >> "$GITHUB_OUTPUT"
-              echo "auto-repair: ${model} answered"
-              exit 0
-            fi
-          done
-          echo "::error::no candidate model answered — see the log above"
-          exit 1
-
-      # Every issue the fuzzer files carries a replay line — a simulation seed or a thrasher
-      # profile. Without one there is nothing to reproduce, and an agent given a blank bug will
-      # invent one: say so once and leave the build green, the same way the missing-key path does.
-      - name: Is there anything to reproduce?
+      # A closed issue is not a repair job. The trigger check above catches the common case, but
+      # an issue can close while the run waits for its first step: in run 49353520886 the test
+      # issue closed two seconds after the trigger and the agent still started a minute later.
+      # Reading the state here, before the model is installed or called, stops a closed issue
+      # without spending a quota request on it. Every issue the fuzzer files carries a replay
+      # line — a simulation seed or a thrasher profile. Without one there is nothing to
+      # reproduce, and an agent given a blank bug will invent one: say so once and leave the
+      # build green, the same way the missing-key path does.
+      - name: Is the issue open, and is there anything to reproduce?
         id: repro
         if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
         run: |
           set -euo pipefail
+          state=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')
+          if [ "$state" != "OPEN" ]; then
+            echo "run=no" >> "$GITHUB_OUTPUT"
+            echo "auto-repair: #${ISSUE} is closed — nothing to repair"
+            exit 0
+          fi
           body=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')
           if printf '%s' "$body" | grep -qE -- '--seed=[0-9]+|--profile=[A-Za-z0-9_-]+'; then
             echo "run=yes" >> "$GITHUB_OUTPUT"
@@ -214,6 +197,48 @@ jobs:
           Add the seed (the in-tab crash card includes it), or assign **@copilot** and describe the symptom instead.
           BODY
           echo "auto-repair: #${ISSUE} has no replay command — asked for one"
+
+      # npm blocks lifecycle scripts by default now, and `@opencode/cli` fetches its runtime in
+      # `postinstall`. Without `--allow-scripts` the CLI prints nothing and a run sits there until
+      # the job timeout: that is what ate the forty-five minutes on the second dry run.
+      # Both halves matter. A skipped step writes no outputs at all, and `'' != 'none'` is true,
+      # so the provider test alone would run this install and the smoke test with an empty
+      # candidate list whenever the in-flight guard had already short-circuited the provider
+      # step: a red run, and a "repair did not finish" comment on an issue whose fix is already
+      # an open pull request. Every step after the provider question asks about both, and the
+      # ones that spend an install or a model request also ask about repro.
+      - name: Install the repair agent
+        # Gated on repro as well: a closed issue, or one with no replay line, never needs the CLI.
+        if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none' && steps.repro.outputs.run == 'yes'
+        run: npm install --global --allow-scripts=@opencode/cli @opencode/cli
+
+      # Two dry runs earned this step. The first failed in four seconds on a model id opencode did
+      # not know (`Model unavailable`); the second spent forty-five minutes letting an agent hunt
+      # for a bug in an issue that described none, until the job timeout cancelled it. One tiny call
+      # turns both into a clear stop in under a minute, and it proves the key works before an agent
+      # is trusted with a branch.
+      - name: Does the model answer?
+        id: smoke
+        if: steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none' && steps.repro.outputs.run == 'yes'
+        # A smoke test that can hang is not a smoke test: it answers in seconds or it fails here.
+        timeout-minutes: 4
+        env:
+          CANDIDATES: ${{ steps.provider.outputs.candidates }}
+        run: |
+          set -o pipefail
+          export OPENCODE_CONFIG_CONTENT='{"share":"disabled"}'
+          # The log is kept so the failure comment can quote the provider's own words — a quota
+          # error and a wrong key read the same without it.
+          for model in $CANDIDATES; do
+            echo "auto-repair: trying ${model}"
+            if opencode run --standalone --model "$model" "Reply with exactly: OK" 2>&1 | tee smoke.log; then
+              echo "model=$model" >> "$GITHUB_OUTPUT"
+              echo "auto-repair: ${model} answered"
+              exit 0
+            fi
+          done
+          echo "::error::no candidate model answered — see the log above"
+          exit 1
 
       # One place decides which commit is edited and where the result goes, because two steps below
       # this push and open a pull request: a dry run that disagreed with itself would open a pull
@@ -253,8 +278,24 @@ jobs:
         if: steps.repro.outputs.run == 'yes'
         run: npm ci
 
-      - name: Reproduce, fix, test and open the pull request
+      # Setup takes about a minute, and the test issue from run 49353520886 was closed inside
+      # that window. Read the state once more at the last moment: without this check the agent
+      # still starts on a finished issue, burns its budget and fails the run for nothing.
+      - name: Is the issue still open?
+        id: open
         if: steps.repro.outputs.run == 'yes'
+        run: |
+          set -euo pipefail
+          state=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')
+          if [ "$state" = "OPEN" ]; then
+            echo "open=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "open=no" >> "$GITHUB_OUTPUT"
+          echo "auto-repair: #${ISSUE} closed while the bot was setting up — the agent will not start"
+
+      - name: Reproduce, fix, test and open the pull request
+        if: steps.repro.outputs.run == 'yes' && steps.open.outputs.open == 'yes'
         # A repair that needs longer than this is not a repair; the step budget is what stops an
         # agent wandering instead of the job timeout taking the whole run with it. It was 25 until
         # the first dry run that had something to fix (run 48137594175): the agent reproduced the
@@ -319,14 +360,54 @@ jobs:
 
           # Sharing off and no directory escape: the agent works in this checkout or not at all.
           export OPENCODE_CONFIG_CONTENT='{"share":"disabled","permission":{"external_directory":"deny","doom_loop":"deny"}}'
-          # Tee'd, because the failure comment quotes this log. Without it the only log in the
-          # workspace was the smoke test's, so a run that died inside the agent printed `OK` under
-          # "What the agent last said" — the one message that makes a failure read as a success.
-          opencode run --standalone --auto ${MODEL:+--model "$MODEL"} "$prompt" 2>&1 | tee agent.log
+          # The log lives on disk and is streamed with tail: the failure comment quotes it, and
+          # the watchdog below reads it. Without the log, a run that died inside the agent printed
+          # the smoke test's `OK` under "What the agent last said" — the one message that makes a
+          # failure read as a success.
+          #
+          # A spent daily quota is final for this run. opencode takes the provider's answer for a
+          # rate limit and waits out its retry delay (up to 15 minutes a try), so on the free
+          # tier's 20-request daily cap the step sat still until the 40-minute timeout (run
+          # 49353520886). The watchdog stops the agent as soon as the provider's retry line names
+          # the per-day request limit; the short "high demand" retries are left alone.
+          : > agent.log
+          rm -f quota-stop.txt
+          # Line-buffered: a block-buffered stdout could hold the quota line past the watchdog and
+          # tail until the 40-minute timeout this exists to prevent.
+          stdbuf -oL -eL opencode run --standalone --auto ${MODEL:+--model "$MODEL"} "$prompt" > agent.log 2>&1 &
+          agent_pid=$!
+          tail -n +1 -f agent.log 2>/dev/null &
+          tail_pid=$!
+          # Joined from two pieces so this file's own text cannot match when the agent reads it.
+          per_day="$(printf '%s %s' 'requests per' 'day')"
+          stopped=
+          while kill -0 "$agent_pid" 2>/dev/null; do
+            if grep -qF -- "$per_day" agent.log 2>/dev/null; then
+              stopped=quota
+              echo "::error::the provider's daily quota is exhausted — stopping the agent instead of waiting for its retry"
+              echo "The provider's daily quota is exhausted; the agent was stopped before waiting for its retry." > quota-stop.txt
+              kill -TERM "$agent_pid" 2>/dev/null || true
+              for _ in 1 2 3 4 5 6 7 8 9 10; do
+                kill -0 "$agent_pid" 2>/dev/null || break
+                sleep 1
+              done
+              kill -KILL "$agent_pid" 2>/dev/null || true
+              break
+            fi
+            sleep 5
+          done
+          status=0
+          wait "$agent_pid" || status=$?
+          kill "$tail_pid" 2>/dev/null || true
+          wait "$tail_pid" 2>/dev/null || true
+          if [ -n "$stopped" ]; then
+            exit 1
+          fi
+          exit "$status"
 
       - name: Make sure the pull request exists — and that it gets a gate
         id: pr
-        if: steps.repro.outputs.run == 'yes'
+        if: steps.repro.outputs.run == 'yes' && steps.open.outputs.open == 'yes'
         env:
           BRANCH: ${{ steps.target.outputs.branch }}
           BASE: ${{ steps.target.outputs.base }}
@@ -369,6 +450,13 @@ jobs:
         if: (failure() || cancelled()) && steps.in-flight.outputs.open == 'false' && steps.provider.outputs.provider != 'none'
         run: |
           set -euo pipefail
+          # A closed issue needs no failure note: it was already dropped, or closed while the
+          # agent worked. The run log keeps the failure; the issue stays quiet.
+          state=$(gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json state --jq '.state' 2>/dev/null || echo "OPEN")
+          if [ "$state" != "OPEN" ]; then
+            echo "auto-repair: #${ISSUE} is closed — the failure comment is not posted"
+            exit 0
+          fi
           comment=/tmp/auto-repair-failure.md
           {
             echo '<!-- auto-repair:failure -->'
@@ -376,6 +464,10 @@ jobs:
             echo 'If it was cancelled, a step hit its time budget.'
             echo
             echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            if [ -s quota-stop.txt ]; then
+              echo
+              cat quota-stop.txt
+            fi
             # The agent's own words first. `smoke.log` is quoted only when the run stopped before
             # the agent spoke, and it is named for what it is: it holds the model's answer to the
             # smoke test, not a diagnosis of this issue.
